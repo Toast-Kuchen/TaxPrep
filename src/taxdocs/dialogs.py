@@ -29,7 +29,7 @@ def _run(script: str) -> str | None:
         return None
     try:
         r = subprocess.run(["powershell", "-NoProfile", "-STA", "-Command", script], capture_output=True,
-                           text=True, encoding="utf-8", timeout=900)
+                           text=True, encoding="utf-8", timeout=900, check=False)
     except (OSError, subprocess.TimeoutExpired):
         return None
     out = r.stdout.strip()

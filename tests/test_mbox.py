@@ -1,6 +1,8 @@
 import hashlib
+from pathlib import Path
 
-from taxdocs import ingest, repository as repo
+from taxdocs import ingest
+from taxdocs import repository as repo
 from taxdocs.mbox_reader import iter_mbox
 from tests.helpers import PDF_BYTES, PNG_BYTES, build_message, make_tree, mbox_bytes
 
@@ -35,7 +37,7 @@ def test_import_emails_and_attachments(conn, tmp_path):
     a = conn.execute("SELECT * FROM email_attachments WHERE email_id=?", (mail["id"],)).fetchone()
     assert a["sha256"] == hashlib.sha256(PDF_BYTES).hexdigest() and a["file_name"] == "rechnung.pdf"
     loc = conn.execute("SELECT * FROM document_locations WHERE email_id=?", (mail["id"],)).fetchone()
-    assert open(loc["stored_path"], "rb").read() == PDF_BYTES
+    assert Path(loc["stored_path"]).read_bytes() == PDF_BYTES
 
 
 def test_duplicate_messages_and_attachments(conn, tmp_path):
@@ -91,3 +93,31 @@ def test_broken_message_does_not_abort_import(conn, tmp_path, monkeypatch):
     res = ingest.import_mbox(conn, p, tmp_path / "att")
     assert res.mails_new == 2 and res.files_error == 1
     assert conn.execute("SELECT COUNT(*) FROM scan_errors").fetchone()[0] == 1
+
+
+def test_same_message_id_with_different_bytes_is_marked_as_duplicate(conn, tmp_path):
+    first = build_message("Rechnung", [("a.pdf", PDF_BYTES, "application", "pdf")])
+    second = build_message("Rechnung", [("a.pdf", PDF_BYTES, "application", "pdf")])
+    second["X-Gmail-Labels"] = "Steuer"  # gleiche Nachricht, anderer Rohinhalt (anderes Label)
+    p = _write_mbox(tmp_path, [first, second])
+    res = ingest.import_mbox(conn, p, tmp_path / "att")
+    assert res.mails_new == 2 and res.mails_duplicate == 0
+    rows = conn.execute("SELECT id, duplicate_of_email_id FROM emails ORDER BY id").fetchall()
+    assert rows[0]["duplicate_of_email_id"] is None
+    assert rows[1]["duplicate_of_email_id"] == rows[0]["id"]
+    assert repo.dashboard_stats(conn)["duplicate_emails"] == 1
+    assert conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 1  # Anhang bleibt ein Dokument
+
+
+def test_interrupted_import_marks_run_as_cancelled(conn, tmp_path):
+    import pytest
+
+    p = _write_mbox(tmp_path, [build_message(f"Mail {i}") for i in range(12)])
+
+    def interrupt(_source, _n):
+        raise KeyboardInterrupt  # wie Streamlit, das ein laufendes Skript per BaseException abbricht
+
+    with pytest.raises(KeyboardInterrupt):
+        ingest.import_mbox(conn, p, tmp_path / "att", progress=interrupt)
+    run = conn.execute("SELECT status, finished_at FROM scan_runs").fetchone()
+    assert run["status"] == "cancelled" and run["finished_at"]

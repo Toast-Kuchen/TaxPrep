@@ -34,6 +34,24 @@ Start: `Start_Steuerdokumente.bat` → portable Python in `runtime/` (vorgeferti
 Manuelle Eingaben (Einstufung, Prüfstatus, Kommentare, Zuordnungen) liegen in Spalten bzw. Tabellen, die Scans
 nie überschreiben. Ein erneuter Scan legt nur neue Dokumente und Fundorte an.
 
+Migrationen: `0001_initial` (Schema und Kategorien-Stammdaten), `0002_email_duplicates` (Dublettenmarkierung bei
+gleicher Message-ID). Weitere Änderungen ausschließlich als neue Datei.
+
+## Duplikate
+
+- **Identisch:** gleicher SHA-256 → ein `documents`-Eintrag, mehrere `document_locations`. Bei E-Mails zusätzlich
+  Rohbyte-Hash der Nachricht (`emails.message_hash`).
+- **Gleiche Nachricht, anderer Rohinhalt** (gleiche Message-ID): wird erfasst und über `duplicate_of_email_id`
+  markiert, nie stillschweigend verworfen.
+- **Ähnlich, aber nicht identisch** (z. B. neu gescannte Rechnung): wird bewusst *nicht* als identisch behandelt.
+  Die Tabelle `documents` bietet Platz für spätere Inhalts-Fingerabdrücke (eigene Migration, Phase 2/3).
+
+## Fehler und Abbruch
+
+Einzelne Dateien oder Nachrichten, die Fehler auslösen, landen in `scan_errors` (Fehlertyp, Systemmeldung, Ort) und
+stoppen den Lauf nicht. Wird ein Lauf von außen abgebrochen (Streamlit bei einem Klick während des Scans), steht er
+danach als `cancelled` in `scan_runs`; bereits erfasste Daten bleiben bestehen.
+
 ## Entscheidungen
 
 - **SQLite + nummerierte SQL-Migrationen** statt ORM: wenig Abhängigkeiten, gut nachvollziehbar.
@@ -41,3 +59,7 @@ nie überschreiben. Ein erneuter Scan legt nur neue Dokumente und Fundorte an.
 - **PowerShell-Dialoge** statt tkinter, da portable Python-Pakete kein tkinter enthalten.
 - **Inkrementelle NAS-Scans** über (Pfad, Größe, mtime), damit Wiederholungsläufe schnell sind.
 - **Datenschutz:** Bindung an 127.0.0.1, Telemetrie aus, keine Netzwerkzugriffe zur Laufzeit.
+- **Tests:** nur synthetische Daten; `tests/helpers.py` erzeugt Verzeichnisbäume und MBOX-Dateien. Die Oberfläche
+  wird mit `streamlit.testing.v1.AppTest` headless geprüft.
+- **Bekannte Grenze:** Der Scan läuft synchron im Streamlit-Skript. Ein Hintergrund-Thread mit Fortschrittsanzeige ist
+  eine mögliche spätere Verbesserung.

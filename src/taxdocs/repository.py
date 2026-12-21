@@ -42,6 +42,7 @@ def dashboard_stats(conn: sqlite3.Connection) -> dict[str, int]:
             "JOIN tax_categories c ON c.id=a.category_id "
             "WHERE c.area='vermietung' AND a.property_id IS NULL"),
         "emails": one("SELECT COUNT(*) FROM emails"),
+        "duplicate_emails": one("SELECT COUNT(*) FROM emails WHERE duplicate_of_email_id IS NOT NULL"),
         "errors": one("SELECT COUNT(*) FROM scan_errors"),
     }
 

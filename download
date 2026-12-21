@@ -1,0 +1,35 @@
+# Laufzeitdaten und persönliche Unterlagen – niemals einchecken
+data/
+runtime/
+dist/
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+*.mbox
+exports/
+*.log
+tmp/
+temp/
+config.local.*
+.env
+
+# Dokumente
+*.pdf
+*.jpg
+*.jpeg
+*.png
+*.docx
+*.xlsx
+*.zip
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+build/

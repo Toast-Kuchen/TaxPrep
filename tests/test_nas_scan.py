@@ -1,7 +1,8 @@
 import hashlib
 import os
 
-from taxdocs import ingest, repository as repo
+from taxdocs import ingest
+from taxdocs import repository as repo
 from tests.helpers import make_tree
 
 
@@ -84,3 +85,34 @@ def test_missing_path_raises(conn, tmp_path):
     import pytest
     with pytest.raises(FileNotFoundError):
         ingest.scan_nas(conn, tmp_path / "gibt_es_nicht")
+
+
+def test_interrupted_scan_marks_run_as_cancelled(conn, tmp_path):
+    import pytest
+
+    root = tmp_path / "nas"
+    root.mkdir()
+    for i in range(30):
+        (root / f"datei_{i}.txt").write_text(f"inhalt {i}", encoding="utf-8")
+
+    def interrupt(_source, _n):
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        ingest.scan_nas(conn, root, progress=interrupt)
+    run = conn.execute("SELECT status, finished_at FROM scan_runs").fetchone()
+    assert run["status"] == "cancelled" and run["finished_at"]
+    # Bereits erfasste Dateien bleiben erhalten, ein erneuter Scan setzt fort.
+    res = ingest.scan_nas(conn, root)
+    assert res.files_seen == 30
+    assert conn.execute("SELECT COUNT(*) FROM document_locations").fetchone()[0] == 30
+
+
+def test_scan_includes_hidden_files_and_special_characters(conn, tmp_path):
+    root = tmp_path / "nas"
+    root.mkdir()
+    (root / ".versteckt.pdf").write_bytes(b"hidden")
+    (root / "Ordner mit Leerzeichen und Umlauten äöü").mkdir()
+    (root / "Ordner mit Leerzeichen und Umlauten äöü" / "Übersicht 2023.xlsx").write_bytes(b"xlsx?")
+    res = ingest.scan_nas(conn, root)
+    assert res.files_seen == 2 and res.files_error == 0

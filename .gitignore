@@ -14,6 +14,12 @@ tmp/
 temp/
 config.local.*
 .env
+.streamlit/secrets.toml
+attachments/
+logs/
+*.eml
+*.msg
+*.mbox.*
 
 # Dokumente
 *.pdf

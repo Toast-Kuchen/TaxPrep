@@ -9,7 +9,7 @@ import re
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import timezone
+from datetime import UTC
 from email import policy
 from email.message import EmailMessage
 from email.utils import getaddresses, parsedate_to_datetime
@@ -114,8 +114,9 @@ def scan_nas(conn: sqlite3.Connection, root: str | Path, progress: Progress | No
                 conn.commit()
             if progress and s.files_seen % 25 == 0:
                 progress("nas", s.files_seen)
-    except Exception:
-        s.status = "failed"
+    except BaseException as exc:
+        # Streamlit bricht ein laufendes Skript per BaseException ab (z. B. bei einem Klick während des Scans).
+        s.status = "failed" if isinstance(exc, Exception) else "cancelled"
         _finish_run(conn, s)
         raise
     if progress:
@@ -223,7 +224,7 @@ def _date_iso(value: str | None) -> str | None:
     try:
         dt = parsedate_to_datetime(value)
         if dt.tzinfo:
-            dt = dt.astimezone(timezone.utc)
+            dt = dt.astimezone(UTC)
         return dt.isoformat()
     except Exception:  # noqa: BLE001
         return None
@@ -269,8 +270,8 @@ def import_mbox(conn: sqlite3.Connection, mbox_path: str | Path, attachments_dir
                 conn.commit()
             if progress and s.mails_seen % 10 == 0:
                 progress("mbox", s.mails_seen)
-    except Exception:
-        s.status = "failed"
+    except BaseException as exc:
+        s.status = "failed" if isinstance(exc, Exception) else "cancelled"
         _finish_run(conn, s)
         raise
     if progress:
@@ -286,10 +287,16 @@ def _import_message(conn: sqlite3.Connection, s: ScanSummary, mbox_path: str, of
         s.mails_duplicate += 1
         return
     msg = email.message_from_bytes(raw, policy=policy.default)
+    message_id = (_header(msg, "Message-ID") or "").strip() or None
+    # Gleiche Message-ID, aber andere Rohbytes (z. B. andere X-Gmail-Labels): als Dublette markieren,
+    # aber trotzdem erfassen, damit keine Information verloren geht.
+    first = (conn.execute("SELECT id FROM emails WHERE message_id=? ORDER BY id LIMIT 1", (message_id,)).fetchone()
+             if message_id else None)
     cur = conn.execute(
-        "INSERT INTO emails(message_hash, message_id, mbox_source, mbox_offset, sender, recipients, cc, "
-        "date_header, date_iso, subject, body_text, scan_run_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-        (msg_hash, _header(msg, "Message-ID"), mbox_path, offset, _addresses(msg, "From"),
+        "INSERT INTO emails(message_hash, message_id, duplicate_of_email_id, mbox_source, mbox_offset, sender, "
+        "recipients, cc, date_header, date_iso, subject, body_text, scan_run_id) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        (msg_hash, message_id, first["id"] if first else None, mbox_path, offset, _addresses(msg, "From"),
          _addresses(msg, "To", "Delivered-To"), _addresses(msg, "Cc"), _header(msg, "Date"),
          _date_iso(_header(msg, "Date")), _header(msg, "Subject"), _body_text(msg), s.run_id))
     email_id = int(cur.lastrowid)

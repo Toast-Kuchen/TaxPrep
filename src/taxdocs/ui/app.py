@@ -60,9 +60,10 @@ if page == "Dashboard":
     c[0].metric("Vermutlich nicht relevant", s["not_relevant"])
     c[1].metric("Erkannte Duplikate (mehrere Fundorte)", s["duplicates"])
     c[2].metric("Ohne eindeutige Immobilie", s["no_property"])
-    c = st.columns(2)
+    c = st.columns(3)
     c[0].metric("Erfasste E-Mails", s["emails"])
-    c[1].metric("Fehler beim Scan", s["errors"])
+    c[1].metric("E-Mails mit gleicher Message-ID", s["duplicate_emails"])
+    c[2].metric("Fehler beim Scan", s["errors"])
     if s["documents"] == 0:
         st.info("Noch keine Dokumente erfasst. Gehe zu „Datenquellen“, um einen Scan zu starten.")
     st.caption("Klassifizierung (Phase 3) ist noch nicht aktiv: neue Dokumente gelten als „noch nicht klassifiziert“.")
@@ -151,7 +152,7 @@ elif page == "Dokumente":
                 openable = loc["stored_path"]
             if os.name == "nt" and openable and st.button("Originaldatei öffnen", key=f"open_{loc['id']}"):
                 try:
-                    os.startfile(openable)  # type: ignore[attr-defined]  # noqa: S606
+                    os.startfile(openable)  # type: ignore[attr-defined]
                 except OSError:
                     st.error("Datei konnte nicht geöffnet werden.")
         st.info("Vorschau, Metadaten, Einstufung und Korrekturen folgen in den Phasen 2 und 3.")

@@ -33,3 +33,10 @@ def logs_dir() -> Path:
     d = data_dir() / "logs"
     d.mkdir(parents=True, exist_ok=True)
     return d
+
+
+def tmp_dir() -> Path:
+    """Kontrolliertes Temporärverzeichnis (OCR-Zwischenbilder); wird nach Gebrauch geleert."""
+    d = data_dir() / "tmp"
+    d.mkdir(parents=True, exist_ok=True)
+    return d

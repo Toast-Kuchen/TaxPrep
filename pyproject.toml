@@ -1,12 +1,19 @@
 [project]
 name = "local-tax-document-manager"
-version = "0.1.1"
+version = "0.2.0"
 description = "Lokale Vorauswahl steuerrelevanter Dokumente (Einkommensteuer, Vermietung)"
 requires-python = ">=3.11"
-dependencies = ["streamlit>=1.35,<2"]
+dependencies = [
+    "streamlit>=1.37,<2",
+    "pandas",
+    "pillow",
+    "pymupdf>=1.24.3",
+    "python-docx>=1.1",
+    "openpyxl>=3.1",
+]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.5", "pandas"]
+dev = ["pytest>=8", "ruff>=0.5"]
 
 [build-system]
 requires = ["setuptools>=68"]

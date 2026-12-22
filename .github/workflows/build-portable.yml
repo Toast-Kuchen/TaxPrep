@@ -13,6 +13,13 @@ jobs:
       - name: Paket bauen
         shell: pwsh
         run: ./scripts/build_portable.ps1
+      - name: Rauchtest des gebauten Pakets (Python-Laufzeit, Tesseract, OCR)
+        shell: pwsh
+        run: |
+          Expand-Archive dist/LocalTaxDocumentManager.zip -DestinationPath $env:RUNNER_TEMP/pkg
+          $pkg = Join-Path $env:RUNNER_TEMP 'pkg/LocalTaxDocumentManager'
+          & (Join-Path $pkg 'runtime/python.exe') (Join-Path $pkg 'scripts/smoke_test_portable.py')
+          if ($LASTEXITCODE -ne 0) { throw 'Rauchtest fehlgeschlagen' }
       - uses: actions/upload-artifact@v4
         with:
           name: LocalTaxDocumentManager

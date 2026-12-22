@@ -218,6 +218,16 @@ def _addresses(msg: EmailMessage, *names: str) -> str:
     return ", ".join(a for _, a in getaddresses(values) if a)
 
 
+def _sender_name(msg: EmailMessage) -> str | None:
+    h = _header(msg, "From")
+    if not h:
+        return None
+    for name, addr in getaddresses([h]):
+        if addr and name.strip():
+            return name.strip()[:120]
+    return None
+
+
 def _date_iso(value: str | None) -> str | None:
     if not value:
         return None
@@ -294,9 +304,10 @@ def _import_message(conn: sqlite3.Connection, s: ScanSummary, mbox_path: str, of
              if message_id else None)
     cur = conn.execute(
         "INSERT INTO emails(message_hash, message_id, duplicate_of_email_id, mbox_source, mbox_offset, sender, "
-        "recipients, cc, date_header, date_iso, subject, body_text, scan_run_id) "
-        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "sender_name, recipients, cc, date_header, date_iso, subject, body_text, scan_run_id) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (msg_hash, message_id, first["id"] if first else None, mbox_path, offset, _addresses(msg, "From"),
+         _sender_name(msg),
          _addresses(msg, "To", "Delivered-To"), _addresses(msg, "Cc"), _header(msg, "Date"),
          _date_iso(_header(msg, "Date")), _header(msg, "Subject"), _body_text(msg), s.run_id))
     email_id = int(cur.lastrowid)

@@ -19,6 +19,9 @@ jobs:
           python-version: "3.11"
           cache: pip
           cache-dependency-path: requirements-dev.txt
+      - name: Tesseract (OCR-Tests, nur Linux; unter Windows werden diese Tests übersprungen)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-deu
       - run: python -m pip install -r requirements-dev.txt
       - run: python -m pip install -e .
       - name: Codequalität (ruff)

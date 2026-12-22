@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+from dataclasses import dataclass
 from typing import Any
 
 STATUS_LABELS = {
@@ -47,26 +48,112 @@ def dashboard_stats(conn: sqlite3.Connection) -> dict[str, int]:
     }
 
 
-def list_documents(conn: sqlite3.Connection, search: str = "", file_type: str = "", status: str = "",
-                   only_duplicates: bool = False, limit: int = 500) -> list[dict[str, Any]]:
+@dataclass
+class DocumentFilter:
+    search: str = ""
+    file_type: str = ""
+    status: str = ""                 # classification_status
+    only_duplicates: bool = False
+    extraction_status: str = ""
+    document_kind: str = ""
+    date_from: str = ""              # Dokumentdatum (ISO)
+    date_to: str = ""
+    payment_from: str = ""
+    payment_to: str = ""
+    reviewed: bool | None = None     # True = geprüft, False = ungeprüft
+    tax_year: int | None = None
+    category_id: int | None = None
+    property_id: int | None = None
+    only_without_year: bool = False
+    only_without_property: bool = False
+
+
+EXTRACTION_LABELS = {
+    "pending": "noch nicht gelesen",
+    "done": "Text erkannt",
+    "empty": "kein Text erkannt",
+    "ocr_unavailable": "OCR nicht verfügbar",
+    "unsupported": "Dateityp nicht unterstützt",
+    "failed": "Fehler",
+}
+
+KIND_LABELS = {
+    "rechnung": "Rechnung", "kontoauszug": "Kontoauszug", "bescheid": "Bescheid", "bescheinigung": "Bescheinigung",
+    "abrechnung": "Abrechnung", "mahnung": "Mahnung", "vertrag": "Vertrag", "quittung": "Quittung/Beleg",
+    "angebot": "Angebot", "kuendigung": "Kündigung",
+}
+
+
+def _where(f: DocumentFilter) -> tuple[list[str], list[Any]]:
     where, params = ["1=1"], []
-    if search:
+    if f.search:
         where.append("(d.file_name LIKE ? OR EXISTS (SELECT 1 FROM document_locations l2 "
-                     "WHERE l2.document_id=d.id AND l2.file_name LIKE ?))")
-        params += [f"%{search}%", f"%{search}%"]
-    if file_type:
-        where.append("d.file_type=?")
-        params.append(file_type)
-    if status:
-        where.append("d.classification_status=?")
-        params.append(status)
-    having = "HAVING COUNT(l.id) > 1" if only_duplicates else ""
+                     "WHERE l2.document_id=d.id AND (l2.file_name LIKE ? OR l2.path LIKE ?)))")
+        params += [f"%{f.search}%"] * 3
+    for col, val in (("d.file_type", f.file_type), ("d.classification_status", f.status),
+                     ("d.extraction_status", f.extraction_status), ("d.document_kind", f.document_kind)):
+        if val:
+            where.append(f"{col}=?")
+            params.append(val)
+    for col, op, val in (("d.document_date", ">=", f.date_from), ("d.document_date", "<=", f.date_to),
+                         ("d.payment_date", ">=", f.payment_from), ("d.payment_date", "<=", f.payment_to)):
+        if val:
+            where.append(f"{col} {op} ?")
+            params.append(val)
+    if f.reviewed is not None:
+        where.append("d.manually_reviewed=?")
+        params.append(1 if f.reviewed else 0)
+    for col, val in (("tax_year", f.tax_year), ("category_id", f.category_id), ("property_id", f.property_id)):
+        if val is not None:
+            where.append(f"EXISTS (SELECT 1 FROM document_tax_assignments a WHERE a.document_id=d.id AND a.{col}=?)")
+            params.append(val)
+    if f.only_without_year:
+        where.append("NOT EXISTS (SELECT 1 FROM document_tax_assignments a WHERE a.document_id=d.id "
+                     "AND a.tax_year IS NOT NULL)")
+    if f.only_without_property:
+        where.append("EXISTS (SELECT 1 FROM document_tax_assignments a JOIN tax_categories c ON c.id=a.category_id "
+                     "WHERE a.document_id=d.id AND c.area='vermietung' AND a.property_id IS NULL)")
+    return where, params
+
+
+def list_documents(conn: sqlite3.Connection, flt: DocumentFilter | None = None, limit: int = 500) -> list[dict[str, Any]]:
+    flt = flt or DocumentFilter()
+    where, params = _where(flt)
+    having = "HAVING COUNT(l.id) > 1" if flt.only_duplicates else ""
     sql = (
-        "SELECT d.id, d.file_name, d.file_type, d.size_bytes, d.classification_status, "
+        "SELECT d.id, d.file_name, d.file_type, d.size_bytes, d.classification_status, d.extraction_status, "
+        "d.document_kind, d.document_date, d.payment_date, d.issuer, d.amount, d.currency, d.manually_reviewed, "
         "COUNT(l.id) AS locations, GROUP_CONCAT(DISTINCT l.location_type) AS sources, d.first_seen_at "
         f"FROM documents d LEFT JOIN document_locations l ON l.document_id=d.id WHERE {' AND '.join(where)} "
         f"GROUP BY d.id {having} ORDER BY d.id DESC LIMIT ?")
     return [dict(r) for r in conn.execute(sql, [*params, limit])]
+
+
+def get_document(conn: sqlite3.Connection, document_id: int) -> dict[str, Any] | None:
+    row = conn.execute("SELECT * FROM documents WHERE id=?", (document_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def document_kinds(conn: sqlite3.Connection) -> list[str]:
+    return [r[0] for r in conn.execute(
+        "SELECT DISTINCT document_kind FROM documents WHERE document_kind IS NOT NULL ORDER BY 1")]
+
+
+def extraction_stats(conn: sqlite3.Connection) -> dict[str, int]:
+    out = {k: 0 for k in EXTRACTION_LABELS}
+    for r in conn.execute("SELECT extraction_status, COUNT(*) AS n FROM documents GROUP BY 1"):
+        out[r["extraction_status"]] = r["n"]
+    return out
+
+
+def list_processing_errors(conn: sqlite3.Connection, limit: int = 500) -> list[dict[str, Any]]:
+    sql = ("SELECT e.id, e.run_id, e.document_id, d.file_name, e.stage, e.error_type, e.message, e.created_at "
+           "FROM processing_errors e LEFT JOIN documents d ON d.id=e.document_id ORDER BY e.id DESC LIMIT ?")
+    return [dict(r) for r in conn.execute(sql, (limit,))]
+
+
+def list_processing_runs(conn: sqlite3.Connection, limit: int = 20) -> list[dict[str, Any]]:
+    return [dict(r) for r in conn.execute("SELECT * FROM processing_runs ORDER BY id DESC LIMIT ?", (limit,))]
 
 
 def file_types(conn: sqlite3.Connection) -> list[str]:

@@ -3,8 +3,16 @@
 ## Überblick
 
 ```
-Streamlit-UI (src/taxdocs/ui/app.py, nur 127.0.0.1)
+Streamlit-UI (src/taxdocs/ui/app.py + page_*.py, nur 127.0.0.1)
         │
+        ├── jobs.py        Hintergrundaufträge (ein Thread, eigene DB-Verbindung, Fortschritt, Abbruch)
+        ├── extraction/    Textgewinnung und Metadaten (Phase 2)
+        │     ├── parsers.py   PDF, Bilder, DOCX, XLSX, Text – erweiterbar per @register
+        │     ├── ocr.py       Tesseract per Kommandozeile, Sprachwahl, Temp-Dateien nur kurz
+        │     ├── metadata.py  reine Funktionen: Datum, Zeitraum, Betrag, Nummer, Aussteller, Dokumentart
+        │     └── pipeline.py  Datei finden + Hash prüfen → lesen → Metadaten → speichern
+        ├── overrides.py   manuelle Metadaten-Korrekturen (überstehen jedes erneute Lesen)
+        ├── preview.py     Vorschau (PDF-Seite/Bild als PNG), rein lesend
         ├── ingest.py      NAS-Scan, MBOX-Import, Deduplizierung
         │     ├── scanner.py      rekursiver, rein lesender Dateiwalker (Windows-Langpfade)
         │     ├── mbox_reader.py  Streaming-Parser (mboxrd), öffnet die Datei nur mit "rb"
@@ -30,12 +38,15 @@ Start: `Start_Steuerdokumente.bat` → portable Python in `runtime/` (vorgeferti
   (Regel, Begründung, Konfidenz, Zeitpunkt, auto/manual).
 - **transactions / document_transaction_links**: Vorbereitung für Hibiscus (Phase 5), ohne Funktion.
 - **scan_runs / scan_errors**: Läufe und Fehlerprotokoll (nur Fehlertyp und Systemmeldung, keine Inhalte).
+- **document_overrides**: manuelle Metadaten-Werte je Dokument und Feld. `documents` enthält stets den wirksamen Wert;
+  die Herkunft je Feld (Dateiname, Label im Text, E-Mail, manuell) steht in `documents.metadata_json`.
+- **processing_runs / processing_errors**: Läufe und Fehler der Textextraktion (und später der Klassifizierung).
 
 Manuelle Eingaben (Einstufung, Prüfstatus, Kommentare, Zuordnungen) liegen in Spalten bzw. Tabellen, die Scans
 nie überschreiben. Ein erneuter Scan legt nur neue Dokumente und Fundorte an.
 
 Migrationen: `0001_initial` (Schema und Kategorien-Stammdaten), `0002_email_duplicates` (Dublettenmarkierung bei
-gleicher Message-ID). Weitere Änderungen ausschließlich als neue Datei.
+gleicher Message-ID), `0003_extraction` (Extraktion, Metadaten, Korrekturen, Verarbeitungsläufe). Weitere Änderungen ausschließlich als neue Datei.
 
 ## Duplikate
 
@@ -61,5 +72,13 @@ danach als `cancelled` in `scan_runs`; bereits erfasste Daten bleiben bestehen.
 - **Datenschutz:** Bindung an 127.0.0.1, Telemetrie aus, keine Netzwerkzugriffe zur Laufzeit.
 - **Tests:** nur synthetische Daten; `tests/helpers.py` erzeugt Verzeichnisbäume und MBOX-Dateien. Die Oberfläche
   wird mit `streamlit.testing.v1.AppTest` headless geprüft.
-- **Bekannte Grenze:** Der Scan läuft synchron im Streamlit-Skript. Ein Hintergrund-Thread mit Fortschrittsanzeige ist
-  eine mögliche spätere Verbesserung.
+- **Hintergrundaufträge:** Scan, Import und Texterkennung laufen in einem Thread mit eigener Datenbankverbindung;
+  die Oberfläche zeigt den Fortschritt (aktualisiert nur diesen Bereich) und kann abbrechen. Es läuft immer nur ein
+  Auftrag, weil SQLite nur einen Schreiber zulässt. Beendet man das Programm mitten im Lauf, wird der Lauf beim
+  nächsten Start als `cancelled` markiert.
+- **Originale sind unantastbar:** Dateien werden nur gelesen (`rb`, PyMuPDF/openpyxl/python-docx im Lesemodus); vor
+  jedem Lesen wird der Hash geprüft. Tests vergleichen Inhalt, Größe und Zeitstempel vorher/nachher.
+- **OCR:** Tesseract als Programm statt Python-Paket (keine zusätzliche Abhängigkeit, im Windows-Paket enthalten).
+  Zwischenbilder liegen kurz in `data/tmp` und werden danach gelöscht.
+- **Metadaten ohne Raten:** Ein Wert wird nur übernommen, wenn eine Bezeichnung oder ein eindeutiges Muster ihn stützt;
+  sonst bleibt das Feld leer und das Dokument zur Prüfung sichtbar.

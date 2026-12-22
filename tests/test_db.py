@@ -3,7 +3,8 @@ from taxdocs import db
 REQUIRED = {
     "documents", "document_locations", "emails", "email_attachments", "properties", "tax_categories",
     "tax_years", "document_tax_assignments", "classification_rules", "classification_history", "transactions",
-    "document_transaction_links", "scan_runs", "application_settings",
+    "document_transaction_links", "scan_runs", "application_settings", "document_overrides", "processing_runs",
+    "processing_errors",
 }
 
 
@@ -27,7 +28,8 @@ def test_seeded_categories(conn):
 
 def test_migrations_are_applied_in_order_and_recorded(conn):
     versions = [r["version"] for r in conn.execute("SELECT version FROM schema_migrations ORDER BY version")]
-    assert versions == ["0001_initial", "0002_email_duplicates"]
+    assert versions == [f.stem for f in sorted(db.MIGRATIONS_DIR.glob("*.sql"))]
+    assert versions[:3] == ["0001_initial", "0002_email_duplicates", "0003_extraction"]
 
 
 def test_upgrade_from_version_1_keeps_data(tmp_path):
@@ -38,6 +40,8 @@ def test_upgrade_from_version_1_keeps_data(tmp_path):
     c.execute("INSERT INTO schema_migrations(version) VALUES ('0001_initial')")
     c.execute("INSERT INTO documents(sha256, file_name, file_type, size_bytes) VALUES ('abc', 'a.pdf', 'pdf', 1)")
     c.commit()
-    assert db.migrate(c) == ["0002_email_duplicates"]
-    assert c.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 1
+    expected = [f.stem for f in sorted(db.MIGRATIONS_DIR.glob("*.sql"))][1:]
+    assert db.migrate(c) == expected
+    row = c.execute("SELECT extraction_status, document_kind, extractor_version FROM documents").fetchone()
+    assert tuple(row) == ("pending", None, None)       # bestehende Dokumente bleiben unberührt und gelten als offen
     c.close()

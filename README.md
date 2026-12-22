@@ -8,7 +8,7 @@ steuerliche Beurteilung bleibt beim Steuerberater bzw. beim Anwender.
 über `127.0.0.1` erreichbar. Originaldateien und die MBOX-Datei werden ausschließlich gelesen, nie verändert,
 verschoben oder gelöscht.
 
-**Stand: Phase 1** (Grundgerüst, Datenimport, Deduplizierung, Dokumentenübersicht). Siehe [ROADMAP.md](ROADMAP.md), [Entwicklungsauftrag](docs/Entwicklungsauftrag.md),
+**Stand: Phase 2** (Datenimport, Deduplizierung, Textextraktion mit OCR, Metadatenerkennung, Dokumentenvorschau). Siehe [ROADMAP.md](ROADMAP.md), [Entwicklungsauftrag](docs/Entwicklungsauftrag.md),
 [ARCHITECTURE.md](ARCHITECTURE.md) und [CHANGELOG.md](CHANGELOG.md).
 
 ## Installation unter Windows 11 (ohne Installation von Python)
@@ -21,7 +21,7 @@ verschoben oder gelöscht.
 2. ZIP entpacken (z. B. nach `C:\Steuerdokumente`) und `Start_Steuerdokumente.bat` doppelklicken.
    Der Browser öffnet die Anwendung unter `http://127.0.0.1:8501`.
 
-Das Paket enthält Python, alle Bibliotheken und (für Phase 2) Tesseract-OCR mit deutschem Sprachpaket.
+Das Paket enthält Python, alle Bibliotheken und Tesseract-OCR mit deutschem Sprachpaket.
 
 ### Variante B: direkt aus dem Repository
 
@@ -37,7 +37,13 @@ Windows SmartScreen kann bei der heruntergeladenen `.bat` warnen: „Weitere Inf
 - **Beenden:** in der Anwendung links **„Anwendung beenden“** klicken oder das schwarze Konsolenfenster schließen.
 - **Datenquellen:** NAS-Startpfad wählen (z. B. `Z:\Dokumente`) und „NAS-Scan starten“. MBOX-Datei wählen und
   „MBOX einlesen“. Erneute Scans sind inkrementell; unveränderte Dateien werden nicht neu gehasht.
-- **Dokumente:** Filter, Fundorte (NAS und/oder E-Mail), Originaldatei öffnen.
+- **Texterkennung:** unter „Datenquellen“ Schritt 3: „Offene Dokumente lesen“. Läuft im Hintergrund, mit Fortschritt
+  und Abbrechen (bereits Gelesenes bleibt). Gescannte PDFs und Bilder werden per OCR gelesen (je Seite einige
+  Sekunden; große Archive brauchen entsprechend Zeit). „Fehlgeschlagene erneut versuchen“ wiederholt nur Problemfälle,
+  „Alle neu lesen“ liest alles noch einmal (manuelle Korrekturen bleiben).
+- **Dokumente:** Filter (Dateityp, Dokumentart, Lesestatus, Dokumentdatum, Einstufung), Detailansicht mit Vorschau,
+  erkannten Metadaten samt Herkunft, Korrekturformular, erkanntem Text und Fundorten (NAS und/oder E-Mail).
+  Korrigierte Werte gelten als manuell und werden nie überschrieben.
 - **Fehlerprotokoll:** nicht lesbare Dateien oder defekte E-Mails; der Scan läuft trotzdem weiter.
 - **Daten:** liegen im Ordner `data` neben der Anwendung (SQLite-Datenbank, extrahierte E-Mail-Anhänge).
   Zum Sichern oder Löschen genügt es, diesen Ordner zu kopieren bzw. zu löschen.
@@ -47,7 +53,8 @@ Windows SmartScreen kann bei der heruntergeladenen `.bat` warnen: „Weitere Inf
 ```
 src/taxdocs/            Anwendungscode (db, scanner, mbox_reader, ingest, repository, ...)
 src/taxdocs/migrations/ nummerierte SQL-Migrationen
-src/taxdocs/ui/app.py   Streamlit-Oberfläche
+src/taxdocs/extraction/  Textgewinnung (parsers, ocr), Metadaten, Pipeline
+src/taxdocs/ui/         Streamlit-Oberfläche (app.py, page_*.py)
 tests/                  pytest, ausschließlich synthetische Daten
 scripts/                bootstrap.ps1 (portable Laufzeit), build_portable.ps1 (Windows-Paket)
 .github/workflows/      CI (ruff + pytest, Linux und Windows), Paketbau
@@ -68,11 +75,15 @@ Tests verwenden ausschließlich synthetische Daten. Es dürfen **keine echten Un
 (`.gitignore` schließt Datenbanken, Dokumente, Exporte, MBOX-Dateien und `data/` aus). Die Umgebungsvariable
 `TAXDOCS_DATA_DIR` legt das Datenverzeichnis fest.
 
-## Bekannte Einschränkungen (Phase 1)
+## Bekannte Einschränkungen (Phase 2)
 
-- Der Scan läuft synchron in der Oberfläche; währenddessen nicht klicken (ein Klick bricht den Lauf ab, bereits
-  erfasste Dateien bleiben erhalten, der nächste Scan macht weiter).
-- Noch keine Textextraktion, OCR, Vorschau, Klassifizierung, Immobilien, Korrekturen oder Export (Phasen 2 bis 4).
+- Es läuft immer nur ein Hintergrundauftrag; wird das Programm mittendrin beendet, gilt der Lauf als abgebrochen
+  und ein neuer Start macht weiter.
+- OCR-Qualität hängt vom Scan ab (Auflösung, Schräglage, Handschrift); schlecht gelesene Dokumente bleiben sichtbar
+  und können über die Detailansicht geprüft werden. Metadaten werden nur bei klarer Bezeichnung übernommen.
+- Nicht gelesen werden u. a. alte Office-Formate (.doc, .xls), ZIP-Archive und E-Mail-Dateien (.eml/.msg);
+  sie erscheinen als „Dateityp nicht unterstützt“.
+- Noch keine Klassifizierung, Immobilien, Steuerjahre oder Export (Phasen 3 und 4).
 - Dateiauswahldialoge nutzen Windows-PowerShell; auf anderen Systemen ist der Pfad manuell einzugeben.
 - Symbolische Verknüpfungen auf Ordner werden nicht verfolgt.
 - Das Windows-Paket und die Startdateien sind in der Entwicklungsumgebung (Linux) nicht ausführbar getestet;

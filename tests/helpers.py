@@ -48,3 +48,101 @@ def mbox_bytes(messages: list[EmailMessage]) -> bytes:
         lines = [(b">" + ln if ln.lstrip(b">").startswith(b"From ") else ln) for ln in raw.split(b"\n")]
         out += f"From {i}@xxx Mon Mar  4 08:00:00 2024\n".encode() + b"\n".join(lines) + b"\n\n"
     return out
+
+
+# ---------------------------------------------------------------- Phase 2: synthetische Dokumente
+
+
+def _font(size: int):
+    from PIL import ImageFont
+
+    return ImageFont.load_default(size=size)
+
+
+def text_image_png(lines: list[str], size: int = 44, width: int = 1700) -> bytes:
+    """Rendert Zeilen als Bild (simuliert einen Scan); ohne echte Inhalte."""
+    import io
+
+    from PIL import Image, ImageDraw
+
+    height = 80 + len(lines) * (size + 26)
+    img = Image.new("RGB", (width, height), "white")
+    draw = ImageDraw.Draw(img)
+    font = _font(size)
+    y = 40
+    for line in lines:
+        draw.text((60, y), line, fill="black", font=font)
+        y += size + 26
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def text_pdf(pages: list[list[str]]) -> bytes:
+    """PDF mit echter Textebene."""
+    import pymupdf as fitz
+
+    doc = fitz.open()
+    for lines in pages:
+        page = doc.new_page()
+        y = 72
+        for line in lines:
+            page.insert_text((60, y), line, fontsize=11)
+            y += 18
+    data = doc.tobytes()
+    doc.close()
+    return data
+
+
+def scanned_pdf(lines: list[str]) -> bytes:
+    """PDF, das nur ein Bild enthält (keine Textebene)."""
+    import pymupdf as fitz
+
+    doc = fitz.open()
+    page = doc.new_page()
+    page.insert_image(page.rect, stream=text_image_png(lines))
+    data = doc.tobytes()
+    doc.close()
+    return data
+
+
+def docx_bytes(paragraphs: list[str], table: list[list[str]] | None = None) -> bytes:
+    import io
+
+    import docx
+
+    d = docx.Document()
+    for p in paragraphs:
+        d.add_paragraph(p)
+    if table:
+        t = d.add_table(rows=len(table), cols=len(table[0]))
+        for r, row in enumerate(table):
+            for c, val in enumerate(row):
+                t.cell(r, c).text = val
+    buf = io.BytesIO()
+    d.save(buf)
+    return buf.getvalue()
+
+
+def xlsx_bytes(rows: list[list[object]], title: str = "Tabelle1") -> bytes:
+    import io
+
+    import openpyxl
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = title
+    for row in rows:
+        ws.append(row)
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+INVOICE_LINES = [
+    "Muster Hausverwaltung GmbH",
+    "Rechnungsnummer: RE-2024-0042",
+    "Rechnungsdatum: 05.03.2024",
+    "Leistungszeitraum: 01.01.2023 - 31.12.2023",
+    "Gesamtbetrag: 1.234,56 EUR",
+]

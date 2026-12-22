@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import sys
+
 import streamlit as st
 
+from taxdocs import __version__, config, diagnostics
 from taxdocs import repository as repo
+from taxdocs.extraction import ocr
 
 
 def render(conn) -> None:  # noqa: ANN001
@@ -38,3 +42,11 @@ def render(conn) -> None:  # noqa: ANN001
         st.info(f"Zu prüfen: {q['potential']} potenziell relevant · {q['abgrenzung']} mit Abgrenzungsfrage · "
                 f"{q['open_property']} ohne Immobilie · {q['open_year']} ohne Steuerjahr – siehe „Manuelle Prüfung“.")
     st.caption("Alle Einstufungen sind vorläufig und dienen nur der Vorauswahl; es wird nichts ausgeschlossen.")
+    with st.expander("Systemstatus (für die Fehlersuche)"):
+        st.write(f"Version {__version__} · Python {sys.version.split()[0]} · Datenordner: {config.data_dir()}")
+        for m in diagnostics.check_modules(deep=True):
+            st.write(f"{'✅' if m['ok'] else '❌'} {m['package']} {m['version'] or ''} – {m['purpose']}"
+                     + (f" ({m['error']})" if m["error"] else ""))
+        tess = ocr.status()
+        st.write("✅ Tesseract (OCR): " + ", ".join(tess["languages"]) if tess["exe"]
+                 else "⚠ Tesseract (OCR) nicht gefunden – gescannte PDFs und Bilder können nicht gelesen werden")

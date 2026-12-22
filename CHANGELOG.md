@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.1 (Paket- und Startkorrektur)
+
+- **PDFs wurden nicht gelesen:** Die Startdatei baute die Laufzeit nur auf, wenn `runtime\python.exe` fehlte. Lag ein
+  Ordner `runtime` aus einer älteren Version (ohne PDF-, Word- und Excel-Module) vor, wurde er nie ergänzt, und alle
+  Dokumente endeten als Lesefehler. Jetzt prüft `Start_Steuerdokumente.bat` bei jedem Start per
+  `python -m taxdocs.diagnostics`, ob alle Module vorhanden sind, und installiert fehlende aus `requirements.txt` nach.
+- Die Oberfläche zeigt fehlende Module als rote Meldung auf jeder Seite, sperrt das Lesen (statt alle Dokumente als
+  Lesefehler zu markieren) und hat im Dashboard einen „Systemstatus“ (Version, Module, Tesseract).
+- GitHub Actions auf Node-24-Versionen gehoben (`checkout` v7, `setup-python` v7, `upload-artifact` v7,
+  `action-gh-release` v3); die Warnung „Node.js 20 is deprecated“ entfällt.
+- Neu: `Kurzanleitung.md` (auch als Seite „Anleitung“ in der Anwendung und im Paket).
+- `.gitattributes`: Batch-Dateien werden mit Windows-Zeilenenden ausgeliefert (auch im „Download ZIP“).
+- Rauchtest des Pakets prüft zusätzlich die Modulvollständigkeit.
+
 ## 0.3.0 (Phase 3, Klassifizierung)
 
 - Regelbasierte Vorauswahl (lokal, ohne KI): 87 Standardregeln für alle 19 Kategorien samt Gegenindizien

@@ -49,7 +49,10 @@ with tempfile.TemporaryDirectory() as tmp:
 
     conn = db.open_database(config.db_path())
     assert conn.execute("SELECT COUNT(*) FROM tax_categories").fetchone()[0] == 19
+    from taxdocs import diagnostics
     from taxdocs.classification import engine, rules
+
+    assert diagnostics.missing(deep=True) == [], diagnostics.missing(deep=True)
 
     rules.sync_default_rules(conn)            # prüft, dass default_rules.json im Paket enthalten ist
     assert conn.execute("SELECT COUNT(*) FROM classification_rules").fetchone()[0] >= 80

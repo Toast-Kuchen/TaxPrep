@@ -19,6 +19,23 @@ if not exist "runtime\python.exe" (
   )
 )
 
+rem Vorhandene Laufzeit auf Vollstaendigkeit pruefen (z. B. aeltere Laufzeit ohne PDF-Modul) und fehlende Module nachinstallieren.
+"runtime\python.exe" -m taxdocs.diagnostics --quiet
+if errorlevel 1 (
+  echo.
+  echo In der vorhandenen Laufzeitumgebung fehlen Python-Module ^(z. B. zum Lesen von PDF-Dateien^).
+  echo Sie werden jetzt nachinstalliert. Dafuer wird einmalig eine Internetverbindung benoetigt.
+  "runtime\python.exe" -m pip install --no-warn-script-location -r requirements.txt
+  "runtime\python.exe" -m taxdocs.diagnostics --quiet
+  if errorlevel 1 (
+    echo.
+    echo Die Module konnten nicht installiert werden. Bitte Internetverbindung pruefen und erneut starten.
+    echo Alternativ den Ordner "runtime" loeschen; er wird beim naechsten Start neu aufgebaut.
+    pause
+    exit /b 1
+  )
+)
+
 echo Starte Anwendung auf http://127.0.0.1:8501 ...
 echo Zum Beenden: in der Anwendung "Anwendung beenden" klicken oder dieses Fenster schliessen.
 start "" /min cmd /c "timeout /t 4 /nobreak >nul & start "" http://127.0.0.1:8501"

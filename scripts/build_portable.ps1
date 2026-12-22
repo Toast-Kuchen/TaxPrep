@@ -24,7 +24,7 @@ try {
 $stage = Join-Path $root 'dist\LocalTaxDocumentManager'
 if (Test-Path (Join-Path $root 'dist')) { Remove-Item (Join-Path $root 'dist') -Recurse -Force }
 New-Item $stage -ItemType Directory | Out-Null
-foreach ($item in 'runtime','src','.streamlit','scripts','requirements.txt','README.md','ARCHITECTURE.md','ROADMAP.md',
+foreach ($item in 'runtime','src','.streamlit','scripts','requirements.txt','README.md','Kurzanleitung.md','ARCHITECTURE.md','ROADMAP.md',
                   'Start_Steuerdokumente.bat','Desktop_Verknuepfung_erstellen.bat') {
     Copy-Item (Join-Path $root $item) $stage -Recurse
 }

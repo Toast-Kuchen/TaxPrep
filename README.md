@@ -29,6 +29,11 @@ Repository als ZIP herunterladen (**Code → Download ZIP**), entpacken, `Start_
 Beim ersten Start lädt das Skript einmalig eine portable Python-Umgebung in den Unterordner `runtime`
 (Internet nötig, einige Minuten). Danach funktioniert alles offline.
 
+**Update über einen vorhandenen Ordner:** Neue ZIP am besten in einen neuen Ordner entpacken und den Ordner `data` (Datenbank)
+hinüberkopieren. Wird dennoch ein alter `runtime`-Ordner weiterverwendet, prüft die Startdatei die Module und installiert
+fehlende automatisch nach (Internet nötig). Gescannte PDFs und Bilder brauchen Tesseract (OCR), das nur im fertigen Paket
+(Variante A) enthalten ist.
+
 Windows SmartScreen kann bei der heruntergeladenen `.bat` warnen: „Weitere Informationen → Trotzdem ausführen“.
 
 ## Bedienung
@@ -74,6 +79,8 @@ streamlit run src/taxdocs/ui/app.py
 Tests verwenden ausschließlich synthetische Daten. Es dürfen **keine echten Unterlagen** eingecheckt werden
 (`.gitignore` schließt Datenbanken, Dokumente, Exporte, MBOX-Dateien und `data/` aus). Die Umgebungsvariable
 `TAXDOCS_DATA_DIR` legt das Datenverzeichnis fest.
+
+Eine ausführliche Kurzanleitung steht in [Kurzanleitung.md](Kurzanleitung.md) (in der Anwendung: Seite „Anleitung“).
 
 ## Klassifizierung (Phase 3)
 

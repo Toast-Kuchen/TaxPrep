@@ -6,11 +6,12 @@ import os
 
 import streamlit as st
 
-from taxdocs import __version__, config, db, jobs
+from taxdocs import __version__, config, db, diagnostics, jobs
 from taxdocs.ui import (
     page_dashboard,
     page_documents,
     page_errors,
+    page_help,
     page_properties,
     page_review,
     page_rules,
@@ -35,6 +36,7 @@ PAGES = {
     "Immobilien": page_properties,
     "Regeln": page_rules,
     "Fehlerprotokoll": page_errors,
+    "Anleitung": page_help,
 }
 page = st.sidebar.radio("Bereich", list(PAGES))
 st.sidebar.divider()
@@ -44,4 +46,10 @@ if st.sidebar.button("Anwendung beenden"):
     st.sidebar.success("Anwendung wird beendet. Du kannst dieses Browserfenster schließen.")
     os._exit(0)
 
+missing_modules = diagnostics.missing(deep=True)
+if missing_modules:
+    names = ", ".join(f"{m['package']} ({m['purpose']})" for m in missing_modules)
+    st.error(f"In der Laufzeitumgebung fehlen Python-Module: {names}. Ohne sie können Dokumente nicht gelesen werden. "
+             "Bitte das Programm beenden und „Start_Steuerdokumente.bat“ erneut starten; fehlende Module werden dabei "
+             "automatisch nachinstalliert (Internet nötig). Hilft das nicht: Ordner „runtime“ löschen und neu starten.")
 PAGES[page].render(conn)

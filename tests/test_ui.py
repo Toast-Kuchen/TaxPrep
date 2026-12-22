@@ -43,7 +43,7 @@ def _no_exception(at):
 def test_all_pages_render_on_empty_database(app):
     app.run()
     _no_exception(app)
-    for page in ("Dashboard", "Datenquellen", "Dokumente", "Manuelle Prüfung", "Immobilien", "Regeln", "Fehlerprotokoll"):
+    for page in ("Dashboard", "Datenquellen", "Dokumente", "Manuelle Prüfung", "Immobilien", "Regeln", "Fehlerprotokoll", "Anleitung"):
         app.sidebar.radio[0].set_value(page).run()
         _no_exception(app)
 
@@ -245,3 +245,36 @@ def test_documents_page_einstufung_tab_manual_save(app, tmp_path):
     assert any("Steuerjahr" in e.value for e in app.error)
     assert conn.execute("SELECT tax_year FROM document_tax_assignments WHERE document_id=?", (doc_id,)).fetchone()[0] == 2022
     conn.close()
+
+
+def test_missing_modules_are_reported_and_block_reading(app, tmp_path, monkeypatch):
+    """Fehlt z. B. das PDF-Modul, steht das sichtbar oben; das Lesen ist gesperrt statt alles als Fehler zu markieren."""
+    from taxdocs import diagnostics
+    from tests.helpers import text_pdf
+
+    root = tmp_path / "nas"
+    root.mkdir()
+    (root / "a.pdf").write_bytes(text_pdf([["Zuwendungsbestätigung"]]))
+    app.run()
+    app.sidebar.radio[0].set_value("Datenquellen").run()
+    app.text_input(key="nas_path").set_value(str(root)).run()
+    _click(app, "NAS-Scan starten")
+
+    fake = [{"module": "pymupdf", "package": "pymupdf", "purpose": "PDF lesen", "ok": False,
+             "error": "nicht installiert", "version": None}]
+    monkeypatch.setattr(diagnostics, "missing", lambda deep=False: fake)
+    app.run()
+    _no_exception(app)
+    assert any("pymupdf" in e.value and "Start_Steuerdokumente.bat" in e.value for e in app.error)
+    assert next(b for b in app.button if b.label == "Offene Dokumente lesen").disabled
+    assert next(b for b in app.button if b.label == "Fehlgeschlagene erneut versuchen").disabled
+
+
+def test_dashboard_shows_system_status_and_help_page_renders_guide(app):
+    app.run()
+    _no_exception(app)
+    assert not app.error                                            # in der Testumgebung sind alle Module da
+    assert any(e.label.startswith("Systemstatus") for e in app.expander)
+    app.sidebar.radio[0].set_value("Anleitung").run()
+    _no_exception(app)
+    assert any("Muss das Programm" in m.value for m in app.markdown)

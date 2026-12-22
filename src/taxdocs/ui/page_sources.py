@@ -7,7 +7,7 @@ import os
 import pandas as pd
 import streamlit as st
 
-from taxdocs import config, dialogs, jobs
+from taxdocs import config, diagnostics, dialogs, jobs
 from taxdocs import repository as repo
 from taxdocs.extraction import ocr
 from taxdocs.ui import panel_jobs
@@ -78,16 +78,22 @@ def render(conn) -> None:  # noqa: ANN001
         st.warning("Tesseract (OCR) wurde nicht gefunden. PDFs mit Textebene, Word, Excel und Textdateien werden "
                    "trotzdem gelesen; gescannte PDFs und Bilder bleiben unter „OCR fehlte“ und können nach der "
                    "Installation erneut versucht werden.")
+    modules_missing = bool(diagnostics.missing(deep=True))
+    if modules_missing:
+        st.warning("Lesen ist gesperrt, solange Python-Module fehlen (siehe Hinweis oben). Sonst würden alle Dokumente "
+                   "als „Lesefehler“ markiert.")
     c = st.columns(3)
-    if c[0].button("Offene Dokumente lesen", type="primary", disabled=busy or stats["pending"] == 0):
+    if c[0].button("Offene Dokumente lesen", type="primary",
+                   disabled=busy or modules_missing or stats["pending"] == 0):
         jobs.start_extraction("pending")
         st.rerun()
-    if c[1].button("Fehlgeschlagene erneut versuchen", disabled=busy or stats["failed"] + stats["ocr_unavailable"] == 0):
+    if c[1].button("Fehlgeschlagene erneut versuchen",
+                   disabled=busy or modules_missing or stats["failed"] + stats["ocr_unavailable"] == 0):
         jobs.start_extraction("retry")
         st.rerun()
     with c[2].popover("Alle neu lesen"):
         st.write("Liest jedes Dokument noch einmal. Manuelle Korrekturen bleiben erhalten.")
-        if st.button("Ja, alle neu lesen", disabled=busy):
+        if st.button("Ja, alle neu lesen", disabled=busy or modules_missing):
             jobs.start_extraction("all")
             st.rerun()
     st.caption(f"Temporäre OCR-Dateien liegen nur kurz in `{config.tmp_dir()}` und werden danach gelöscht.")

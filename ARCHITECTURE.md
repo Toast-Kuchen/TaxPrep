@@ -33,6 +33,11 @@ Streamlit-UI (src/taxdocs/ui/app.py + page_*.py, nur 127.0.0.1)
 Start: `Start_Steuerdokumente.bat` → portable Python in `runtime/` (vorgefertigt im Release-Paket oder per
 `scripts/bootstrap.ps1` beim ersten Start) → `streamlit run`.
 
+Modulprüfung: `taxdocs.diagnostics` prüft per `importlib`, ob alle in `requirements.txt` geforderten Pakete (u. a. PyMuPDF,
+python-docx, openpyxl) vorhanden sind. Die Startdatei ruft sie bei jedem Start auf und installiert fehlende Pakete nach
+(`pip install -r requirements.txt`); die Oberfläche zeigt Fehlendes als Meldung und sperrt das Lesen, damit keine
+Dokumente fälschlich als „Lesefehler“ markiert werden. Die Prüfung enthält keine Pfade oder Dokumentinhalte.
+
 ## Datenmodell (Kernprinzipien)
 
 - **documents**: ein Datensatz je eindeutigem Inhalt (SHA-256). Keine Binärdaten in der Datenbank.

@@ -8,7 +8,7 @@ steuerliche Beurteilung bleibt beim Steuerberater bzw. beim Anwender.
 über `127.0.0.1` erreichbar. Originaldateien und die MBOX-Datei werden ausschließlich gelesen, nie verändert,
 verschoben oder gelöscht.
 
-**Stand: Phase 2** (Datenimport, Deduplizierung, Textextraktion mit OCR, Metadatenerkennung, Dokumentenvorschau). Siehe [ROADMAP.md](ROADMAP.md), [Entwicklungsauftrag](docs/Entwicklungsauftrag.md),
+**Stand: Phase 3** (Datenimport, Deduplizierung, Textextraktion mit OCR, Metadatenerkennung, regelbasierte Klassifizierung mit Immobilien- und Steuerjahr-Zuordnung, manuelle Prüfung). Siehe [ROADMAP.md](ROADMAP.md), [Entwicklungsauftrag](docs/Entwicklungsauftrag.md),
 [ARCHITECTURE.md](ARCHITECTURE.md) und [CHANGELOG.md](CHANGELOG.md).
 
 ## Installation unter Windows 11 (ohne Installation von Python)
@@ -75,7 +75,17 @@ Tests verwenden ausschließlich synthetische Daten. Es dürfen **keine echten Un
 (`.gitignore` schließt Datenbanken, Dokumente, Exporte, MBOX-Dateien und `data/` aus). Die Umgebungsvariable
 `TAXDOCS_DATA_DIR` legt das Datenverzeichnis fest.
 
-## Bekannte Einschränkungen (Phase 2)
+## Klassifizierung (Phase 3)
+
+Reihenfolge: **Datenquellen** (Scan/Import) → **Offene Dokumente lesen** → **Klassifizierung** (Datenquellen oder
+Regeln). Immobilien vorher unter **Immobilien** anlegen und mit Erkennungsmerkmalen (Adresse mit Hausnummer,
+Kundennummer …) versehen, sonst werden Vermietungsunterlagen erkannt, aber keiner Immobilie zugeordnet.
+Unklares landet in **Manuelle Prüfung**; dort lässt sich jedes Dokument übernehmen, korrigieren oder als nicht
+relevant markieren, auch gesammelt. Alle Ergebnisse sind Vorschläge: jede Entscheidung hat Regel, Begründung,
+Sicherheit und Zeitpunkt (Tab „Einstufung“ → „Historie und Begründung“). Eigene Regeln und Schwellenwerte unter
+**Regeln**; nach Änderungen „Alle neu einstufen“ (manuell geprüfte Dokumente bleiben unverändert).
+
+## Bekannte Einschränkungen (Phase 3)
 
 - Es läuft immer nur ein Hintergrundauftrag; wird das Programm mittendrin beendet, gilt der Lauf als abgebrochen
   und ein neuer Start macht weiter.
@@ -83,7 +93,9 @@ Tests verwenden ausschließlich synthetische Daten. Es dürfen **keine echten Un
   und können über die Detailansicht geprüft werden. Metadaten werden nur bei klarer Bezeichnung übernommen.
 - Nicht gelesen werden u. a. alte Office-Formate (.doc, .xls), ZIP-Archive und E-Mail-Dateien (.eml/.msg);
   sie erscheinen als „Dateityp nicht unterstützt“.
-- Noch keine Klassifizierung, Immobilien, Steuerjahre oder Export (Phasen 3 und 4).
+- Die Standardregeln sind ein Startpunkt, an echten Unterlagen noch nicht erprobt; Trefferquote und Schwellenwerte
+  sind mit dem Anwender zu justieren. Die Kategorien-Zuordnung ersetzt keine steuerliche Beurteilung.
+- Kein Export (Phase 4). Hibiscus-Integration (Phase 5) entfällt vorerst.
 - Dateiauswahldialoge nutzen Windows-PowerShell; auf anderen Systemen ist der Pfad manuell einzugeben.
 - Symbolische Verknüpfungen auf Ordner werden nicht verfolgt.
 - Das Windows-Paket und die Startdateien sind in der Entwicklungsumgebung (Linux) nicht ausführbar getestet;

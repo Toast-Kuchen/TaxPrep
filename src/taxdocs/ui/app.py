@@ -7,7 +7,15 @@ import os
 import streamlit as st
 
 from taxdocs import __version__, config, db, jobs
-from taxdocs.ui import page_dashboard, page_documents, page_errors, page_sources
+from taxdocs.ui import (
+    page_dashboard,
+    page_documents,
+    page_errors,
+    page_properties,
+    page_review,
+    page_rules,
+    page_sources,
+)
 
 st.set_page_config(page_title="Steuerdokumente (lokal)", layout="wide")
 
@@ -23,6 +31,9 @@ PAGES = {
     "Dashboard": page_dashboard,
     "Datenquellen": page_sources,
     "Dokumente": page_documents,
+    "Manuelle Prüfung": page_review,
+    "Immobilien": page_properties,
+    "Regeln": page_rules,
     "Fehlerprotokoll": page_errors,
 }
 page = st.sidebar.radio("Bereich", list(PAGES))

@@ -49,6 +49,14 @@ with tempfile.TemporaryDirectory() as tmp:
 
     conn = db.open_database(config.db_path())
     assert conn.execute("SELECT COUNT(*) FROM tax_categories").fetchone()[0] == 19
+    from taxdocs.classification import engine, rules
+
+    rules.sync_default_rules(conn)            # prüft, dass default_rules.json im Paket enthalten ist
+    assert conn.execute("SELECT COUNT(*) FROM classification_rules").fetchone()[0] >= 80
+    conn.execute("INSERT INTO documents(sha256, file_name, file_type, size_bytes, extracted_text, extraction_status) "
+                 "VALUES ('x', 'a.pdf', 'pdf', 1, 'Zuwendungsbestätigung Spendenbescheinigung', 'done')")
+    conn.commit()
+    assert engine.run_classification(conn, mode="all").relevant == 1
     conn.close()
     print("Rauchtest bestanden")
     sys.exit(0)

@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from . import config, db, ingest
+from .classification import engine
 from .extraction import pipeline
 
 
@@ -139,6 +140,15 @@ def start_extraction(mode: str = "pending", db_file: str | Path | None = None) -
         return {**res.__dict__, "kind": "extract"}
 
     return manager.start("extract", "Texterkennung", worker, db_file)
+
+
+def start_classification(mode: str = "pending", db_file: str | Path | None = None) -> bool:
+    """``pending``: noch nicht eingestufte Dokumente; ``all``: alle nicht manuell geprüften neu einstufen."""
+    def worker(conn, progress, cancel):  # noqa: ANN001
+        res = engine.run_classification(conn, mode=mode, progress=progress, cancel=cancel)
+        return {**res.__dict__, "kind": "classify"}
+
+    return manager.start("classify", "Klassifizierung", worker, db_file)
 
 
 def reconcile_stale_runs(conn: sqlite3.Connection) -> int:

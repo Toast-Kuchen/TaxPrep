@@ -146,3 +146,34 @@ INVOICE_LINES = [
     "Leistungszeitraum: 01.01.2023 - 31.12.2023",
     "Gesamtbetrag: 1.234,56 EUR",
 ]
+
+
+# ---------------------------------------------------------------- Phase 3: direkte Testdokumente
+
+
+def add_document(conn, file_name: str, text: str = "", nas_path: str | None = None, extraction_status: str = "done",
+                 sender: str | None = None, sender_name: str | None = None, subject: str | None = None,
+                 **columns):
+    """Legt ein Dokument samt Fundort in der Datenbank an (ohne Datei) – für Regel- und Zuordnungstests."""
+    import hashlib
+
+    sha = hashlib.sha256((file_name + text + (nas_path or "") + (subject or "")).encode()).hexdigest()
+    cur = conn.execute(
+        "INSERT INTO documents(sha256, file_name, file_type, size_bytes, extracted_text, extraction_status) "
+        "VALUES (?,?,?,?,?,?)", (sha, file_name, file_name.rsplit(".", 1)[-1], len(text), text or None,
+                                 extraction_status))
+    doc_id = int(cur.lastrowid)
+    for col, val in columns.items():
+        conn.execute(f"UPDATE documents SET {col}=? WHERE id=?", (val, doc_id))
+    email_id = None
+    if sender or subject:
+        mail = conn.execute(
+            "INSERT INTO emails(message_hash, mbox_source, mbox_offset, sender, sender_name, subject) "
+            "VALUES (?, 'x', 0, ?, ?, ?)", (sha + "m", sender, sender_name, subject))
+        email_id = int(mail.lastrowid)
+    conn.execute(
+        "INSERT INTO document_locations(document_id, location_type, path, file_name, email_id) VALUES (?,?,?,?,?)",
+        (doc_id, "nas" if nas_path else "email_attachment", nas_path or f"email:{sha[:8]}/0/{file_name}", file_name,
+         email_id))
+    conn.commit()
+    return doc_id

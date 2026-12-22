@@ -1,0 +1,34 @@
+"""Dashboard."""
+
+from __future__ import annotations
+
+import streamlit as st
+
+from taxdocs import repository as repo
+
+
+def render(conn) -> None:  # noqa: ANN001
+    st.header("Dashboard")
+    s = repo.dashboard_stats(conn)
+    c = st.columns(3)
+    c[0].metric("Erfasste Dokumente", s["documents"])
+    c[1].metric("Steuerlich relevant", s["relevant"])
+    c[2].metric("Noch zu prüfen", s["to_review"])
+    c = st.columns(3)
+    c[0].metric("Vermutlich nicht relevant", s["not_relevant"])
+    c[1].metric("Erkannte Duplikate (mehrere Fundorte)", s["duplicates"])
+    c[2].metric("Ohne eindeutige Immobilie", s["no_property"])
+    c = st.columns(3)
+    c[0].metric("Erfasste E-Mails", s["emails"])
+    c[1].metric("E-Mails mit gleicher Message-ID", s["duplicate_emails"])
+    c[2].metric("Fehler beim Scan", s["errors"])
+    e = repo.extraction_stats(conn)
+    c = st.columns(3)
+    c[0].metric("Noch nicht gelesen", e["pending"])
+    c[1].metric("Ohne Text erkannt", e["empty"] + e["ocr_unavailable"])
+    c[2].metric("Lesefehler", e["failed"])
+    if s["documents"] == 0:
+        st.info("Noch keine Dokumente erfasst. Gehe zu „Datenquellen“, um einen Scan zu starten.")
+    elif e["pending"]:
+        st.info(f"{e['pending']} Dokumente sind noch nicht gelesen. Unter „Datenquellen“ die Texterkennung starten.")
+    st.caption("Alle Einstufungen sind vorläufig und dienen nur der Vorauswahl; es wird nichts ausgeschlossen.")

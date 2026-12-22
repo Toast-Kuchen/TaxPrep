@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.2.0 (Phase 2, Textextraktion)
+
+- Textgewinnung: PDF (PyMuPDF; Seiten ohne Textebene werden per OCR gelesen), Bilder (OCR), DOCX (Absätze, Tabellen,
+  Kopf-/Fußzeilen), XLSX, Text/CSV/HTML; Dateien ohne Endung werden am Inhalt erkannt. Weitere Typen lassen sich in
+  `extraction/parsers.py` per `@register` ergänzen. Nicht lesbare, passwortgeschützte oder nicht unterstützte Dateien
+  werden mit Grund protokolliert und stoppen den Lauf nicht.
+- OCR über das Tesseract-Programm (Sprache `deu+eng`, Rückfall auf vorhandene Sprachen); fehlt Tesseract, bleiben
+  betroffene Dokumente als „OCR nicht verfügbar“ stehen und können später erneut versucht werden.
+- Vor dem Lesen wird der Hash der Datei mit dem erfassten Hash verglichen; eine inzwischen veränderte oder nicht
+  erreichbare Datei wird gemeldet statt falsch gelesen.
+- Metadatenerkennung (regelbasiert, mit Herkunft je Feld): Dokument-, Rechnungs- und Zahlungsdatum,
+  Leistungszeitraum, Aussteller, Empfänger, Rechnungsnummer, Betrag mit Währung, Dokumentart; das Dateinamen-Muster
+  `JJ-MM-TT Absender – Betreff` hat Vorrang, E-Mail-Datum und Absender dienen als Rückfall. Beträge werden nur mit
+  Bezeichnung (Gesamtbetrag, Summe …) übernommen, nie geraten.
+- Manuelle Korrekturen an Metadaten (`document_overrides`) überstehen jedes erneute Lesen.
+- Hintergrundaufträge mit Fortschritt und Abbruch (NAS-Scan, MBOX-Import, Texterkennung); es läuft immer nur einer.
+  Die bisherige Warnung „während des Scans nichts anklicken“ entfällt.
+- Oberfläche: Dokumentenübersicht mit Filtern (Dateityp, Dokumentart, Lesestatus, Dokumentdatum, Einstufung),
+  Detailansicht mit Vorschau (PDF-Seiten, Bilder), Metadaten und Korrekturformular, erkanntem Text, Fundorten.
+- Migration `0003_extraction`: neue Spalten an `documents`, `emails.sender_name`, Tabellen `document_overrides`,
+  `processing_runs`, `processing_errors`.
+- CI: Tesseract unter Linux installiert (OCR-Tests laufen dort, unter Windows werden sie übersprungen); der Build des
+  Windows-Pakets führt einen Rauchtest mit der mitgelieferten Python-Laufzeit und dem mitgelieferten Tesseract aus.
+
 ## 0.1.1 (Phase 1, Strukturkorrektur)
 
 - Ordnerstruktur wiederhergestellt (die Dateien lagen flach im Hauptordner; `.gitignore` hieß `download`).

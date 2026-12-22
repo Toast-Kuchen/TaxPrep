@@ -1,0 +1,172 @@
+"""Dokumentenübersicht mit Filtern und Detailansicht (Vorschau, Metadaten, Text, Fundorte)."""
+
+from __future__ import annotations
+
+import json
+import os
+
+import pandas as pd
+import streamlit as st
+
+from taxdocs import overrides
+from taxdocs import repository as repo
+from taxdocs.preview import build_preview
+from taxdocs.ui.common import fmt_amount, fmt_date, fmt_size, parse_iso_input
+
+FIELD_LABELS = {
+    "document_date": "Dokumentdatum", "invoice_date": "Rechnungsdatum",
+    "service_period_start": "Leistungszeitraum von", "service_period_end": "Leistungszeitraum bis",
+    "payment_date": "Zahlungsdatum", "issuer": "Aussteller / Absender", "recipient": "Empfänger",
+    "invoice_number": "Rechnungsnummer", "amount": "Betrag", "currency": "Währung", "document_kind": "Dokumentart",
+}
+
+
+def _shown(field: str, value: object) -> str:
+    if value is None:
+        return ""
+    if field in overrides.DATE_FIELDS:
+        return fmt_date(str(value))
+    if field == "amount":
+        return f"{float(value):.2f}".replace(".", ",")
+    return str(value)
+
+
+def _apply_corrections(doc_id: int) -> None:
+    from taxdocs import config, db
+
+    conn = db.open_database(config.db_path())
+    try:
+        current = repo.get_document(conn, doc_id) or {}
+        errors: list[str] = []
+        for field in FIELD_LABELS:
+            key = f"meta_{doc_id}_{field}"
+            new = st.session_state.get(key, "")
+            if new == _shown(field, current.get(field)):
+                continue
+            try:
+                overrides.set_override(conn, doc_id, field, new)
+            except overrides.InvalidValue as exc:
+                errors.append(f"{FIELD_LABELS[field]}: {exc}")
+        st.session_state["meta_errors"] = errors
+        st.session_state["meta_saved"] = not errors
+    finally:
+        conn.close()
+
+
+def _detail(conn, doc_id: int) -> None:  # noqa: ANN001
+    doc = repo.get_document(conn, doc_id)
+    if doc is None:
+        return
+    st.subheader(doc["file_name"])
+    st.caption(f"Lesestatus: {repo.EXTRACTION_LABELS.get(doc['extraction_status'], doc['extraction_status'])}"
+               + (f" · Quelle: {doc['text_source']}" if doc["text_source"] else "")
+               + (f" · {doc['page_count']} Seite(n)" if doc["page_count"] else ""))
+    if doc["extraction_error"]:
+        st.warning(doc["extraction_error"])
+    tab_prev, tab_meta, tab_text, tab_loc = st.tabs(["Vorschau", "Metadaten", "Erkannter Text", "Fundorte"])
+
+    with tab_prev:
+        page = 1
+        pv = build_preview(conn, doc_id, 1)
+        if pv.kind == "pdf" and pv.pages > 1:
+            page = int(st.number_input("Seite", 1, pv.pages, 1, key=f"page_{doc_id}"))
+            pv = build_preview(conn, doc_id, page)
+        if pv.message:
+            st.info(pv.message)
+        if pv.image:
+            st.image(pv.image, caption=f"Seite {page} von {pv.pages}" if pv.kind == "pdf" else None)
+        elif pv.text:
+            st.text(pv.text)
+
+    with tab_meta:
+        prov = json.loads(doc["metadata_json"]) if doc["metadata_json"] else {}
+        st.caption("Erkannt wird nur, was im Dokument, im Dateinamen oder in der E-Mail steht. "
+                   "Eine Korrektur gilt als manuell und wird bei erneutem Lesen nie überschrieben.")
+        with st.form(f"meta_form_{doc_id}"):
+            cols = st.columns(2)
+            for i, (field, label) in enumerate(FIELD_LABELS.items()):
+                source = prov.get("service_period" if field.startswith("service_period") else field)
+                cols[i % 2].text_input(label, value=_shown(field, doc.get(field)), key=f"meta_{doc_id}_{field}",
+                                       help=f"Herkunft: {source}" if source else "nicht erkannt")
+            st.form_submit_button("Korrekturen speichern", on_click=_apply_corrections, args=(doc_id,))
+        for msg in st.session_state.pop("meta_errors", []):
+            st.error(msg)
+        if st.session_state.pop("meta_saved", False):
+            st.success("Gespeichert.")
+        manual = sorted(overrides.get_overrides(conn, doc_id))
+        if manual:
+            undo = st.selectbox("Manuelle Korrektur zurücknehmen", [""] + manual,
+                                format_func=lambda f: FIELD_LABELS.get(f, f) if f else "–", key=f"undo_{doc_id}")
+            if undo and st.button("Zurücknehmen", key=f"undo_btn_{doc_id}"):
+                overrides.clear_override(conn, doc_id, undo)
+                st.info("Der erkannte Wert kehrt beim nächsten Lesen („Alle neu lesen“) zurück.")
+        if prov.get("_hinweise"):
+            st.caption(f"Hinweise beim Lesen: {prov['_hinweise']}")
+
+    with tab_text:
+        text = doc["extracted_text"] or ""
+        if text:
+            st.text_area("Text", text[:30000], height=360, disabled=True, key=f"text_{doc_id}")
+            if len(text) > 30000:
+                st.caption(f"Anzeige gekürzt ({len(text)} Zeichen gespeichert).")
+        else:
+            st.info("Kein Text vorhanden.")
+
+    with tab_loc:
+        for loc in repo.document_locations(conn, doc_id):
+            if loc["location_type"] == "nas":
+                st.write(f"**NAS** · `{loc['path']}`")
+                openable = loc["path"]
+            else:
+                st.write(f"**E-Mail-Anhang** · „{loc['email_subject'] or '(ohne Betreff)'}“ von "
+                         f"{loc['email_sender'] or '?'} ({loc['email_date'] or 'Datum unbekannt'})")
+                openable = loc["stored_path"]
+            if os.name == "nt" and openable and st.button("Originaldatei öffnen", key=f"open_{loc['id']}"):
+                try:
+                    os.startfile(openable)  # type: ignore[attr-defined]
+                except OSError:
+                    st.error("Datei konnte nicht geöffnet werden.")
+
+
+def render(conn) -> None:  # noqa: ANN001
+    st.header("Dokumentenübersicht")
+    c = st.columns(4)
+    search = c[0].text_input("Dateiname oder Pfad enthält")
+    ftype = c[1].selectbox("Dateityp", [""] + repo.file_types(conn))
+    kinds = repo.document_kinds(conn)
+    kind = c[2].selectbox("Dokumentart", [""] + kinds, format_func=lambda k: repo.KIND_LABELS.get(k, k) if k else "alle")
+    status_label = c[3].selectbox("Einstufung", [""] + list(repo.STATUS_LABELS.values()))
+    c = st.columns(4)
+    ex_label = c[0].selectbox("Lesestatus", [""] + list(repo.EXTRACTION_LABELS.values()))
+    d_from = c[1].text_input("Dokumentdatum ab", placeholder="TT.MM.JJJJ")
+    d_to = c[2].text_input("Dokumentdatum bis", placeholder="TT.MM.JJJJ")
+    only_dup = c[3].checkbox("Nur Duplikate")
+    flt = repo.DocumentFilter(
+        search=search, file_type=ftype, document_kind=kind, only_duplicates=only_dup,
+        status=next((k for k, v in repo.STATUS_LABELS.items() if v == status_label), ""),
+        extraction_status=next((k for k, v in repo.EXTRACTION_LABELS.items() if v == ex_label), ""),
+        date_from=parse_iso_input(d_from), date_to=parse_iso_input(d_to))
+    for label, raw in (("Dokumentdatum ab", d_from), ("Dokumentdatum bis", d_to)):
+        if raw.strip() and not parse_iso_input(raw):
+            st.warning(f"{label}: Datum nicht verständlich (erwartet TT.MM.JJJJ).")
+
+    rows = repo.list_documents(conn, flt)
+    st.caption(f"{len(rows)} Dokumente (max. 500 angezeigt)")
+    if not rows:
+        return
+    df = pd.DataFrame(rows)
+    view = pd.DataFrame({
+        "ID": df["id"], "Dateiname": df["file_name"], "Typ": df["file_type"],
+        "Art": df["document_kind"].map(lambda k: repo.KIND_LABELS.get(k, "") if k else ""),
+        "Dokumentdatum": df["document_date"].map(fmt_date), "Zahlungsdatum": df["payment_date"].map(fmt_date),
+        "Aussteller": df["issuer"].fillna(""),
+        "Betrag": [fmt_amount(a, c_) for a, c_ in zip(df["amount"], df["currency"], strict=True)],
+        "Lesestatus": df["extraction_status"].map(repo.EXTRACTION_LABELS),
+        "Größe": df["size_bytes"].map(fmt_size),
+        "Einstufung": df["classification_status"].map(repo.STATUS_LABELS),
+        "Fundorte": df["locations"],
+    })
+    st.dataframe(view)
+    doc_id = st.selectbox("Dokument-Details", [r["id"] for r in rows],
+                          format_func=lambda i: next(r["file_name"] for r in rows if r["id"] == i))
+    _detail(conn, doc_id)

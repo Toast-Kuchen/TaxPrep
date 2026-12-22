@@ -7,8 +7,11 @@
 - [x] **Phase 2 – Textextraktion:** PDF (PyMuPDF), OCR (Tesseract), DOCX, XLSX, Anhänge, Fehlerprotokollierung,
   Dokumentenvorschau, Metadatenerkennung, Hintergrundaufträge. Offen bis zur Abnahme: Test mit echten Dokumenten
   (insbesondere Scan-Qualität der OCR) durch den Anwender.
-- [ ] **Phase 3 – Klassifizierung:** Kategorien, konfigurierbares Regelwerk, Immobilien, Steuerjahre,
-  manuelle Korrekturen, Historie, Schnellprüfung.
+- [x] **Phase 3 – Klassifizierung:** 19 Kategorien, konfigurierbares Regelwerk (87 Standardregeln, eigene Regeln,
+  Schwellenwerte), Immobilien mit Erkennungsmerkmalen, Steuerjahr-Vorschlag, manuelle Korrekturen und Sammelaktionen,
+  Historie mit Begründung, Prüfwarteschlange. Offen bis zur Abnahme: Test mit echten Dokumenten durch den Anwender
+  (Trefferqualität der Standardregeln, Immobilien-Merkmale).
 - [ ] **Phase 4 – Export:** Excel für den Steuerberater (ohne Pfade, Kommentare, Konfidenz), ZIP-Struktur,
   Prüfverzeichnis für unklare Zuordnungen.
-- [ ] **Phase 5 – Hibiscus:** CSV, MT940, CAMT.053 (Schema bereits vorbereitet).
+- [ ] **Phase 5 – Hibiscus:** entfällt vorerst (Entscheidung 22.12.2026: keine Hibiscus-Integration). Die Tabellen
+  `transactions` und `document_transaction_links` bleiben unbenutzt im Schema.

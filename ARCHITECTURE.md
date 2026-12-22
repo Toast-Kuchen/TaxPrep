@@ -11,6 +11,14 @@ Streamlit-UI (src/taxdocs/ui/app.py + page_*.py, nur 127.0.0.1)
         │     ├── ocr.py       Tesseract per Kommandozeile, Sprachwahl, Temp-Dateien nur kurz
         │     ├── metadata.py  reine Funktionen: Datum, Zeitraum, Betrag, Nummer, Aussteller, Dokumentart
         │     └── pipeline.py  Datei finden + Hash prüfen → lesen → Metadaten → speichern
+        ├── classification/  regelbasierte Vorauswahl (Phase 3)
+        │     ├── default_rules.json  87 Standardregeln (nur allgemeine Begriffe, keine echten Namen)
+        │     ├── rules.py       Regeln laden/anlegen/ändern, Abgleich mit Dokumentbereichen
+        │     ├── properties.py  Immobilien-Stammdaten, Erkennungsmerkmale, Zuordnung
+        │     ├── years.py       Steuerjahr-Vorschlag (Zahlung > Leistungszeitraum > Rechnung > Dokumentdatum)
+        │     ├── flags.py       Prüfhinweise (Kategorie/Immobilie/Jahr unsicher, kein Text, Abgrenzung)
+        │     ├── engine.py      reine Entscheidungsfunktion + Lauf (schreibt Zuordnung und Historie)
+        │     └── manual.py      manuelle Korrekturen, Übernehmen, Zurücksetzen, Sammelaktionen
         ├── overrides.py   manuelle Metadaten-Korrekturen (überstehen jedes erneute Lesen)
         ├── preview.py     Vorschau (PDF-Seite/Bild als PNG), rein lesend
         ├── ingest.py      NAS-Scan, MBOX-Import, Deduplizierung
@@ -46,7 +54,30 @@ Manuelle Eingaben (Einstufung, Prüfstatus, Kommentare, Zuordnungen) liegen in S
 nie überschreiben. Ein erneuter Scan legt nur neue Dokumente und Fundorte an.
 
 Migrationen: `0001_initial` (Schema und Kategorien-Stammdaten), `0002_email_duplicates` (Dublettenmarkierung bei
-gleicher Message-ID), `0003_extraction` (Extraktion, Metadaten, Korrekturen, Verarbeitungsläufe). Weitere Änderungen ausschließlich als neue Datei.
+gleicher Message-ID), `0003_extraction` (Extraktion, Metadaten, Korrekturen, Verarbeitungsläufe),
+`0004_classification` (Regelverwaltung, Immobilien-Merkmale, Sicherheit/Grundlage je Zuordnung, Prüfhinweise).
+Weitere Änderungen ausschließlich als neue Datei.
+
+## Klassifizierung (Phase 3)
+
+- **Reine Entscheidung, getrennte Speicherung:** `engine.decide` bekommt Text, Dateiname, Pfade, E-Mail-Angaben,
+  Metadaten, Regeln, Immobilien-Merkmale und Schwellenwerte und liefert Status, Zuordnungen und eine vollständige
+  Begründung; `apply_decision` schreibt nur automatische Zeilen (`source='auto'`) und überspringt manuell geprüfte
+  Dokumente. Dadurch bleibt die Logik ohne Datenbank testbar.
+- **Sicherheit:** Treffer einer Kategorie werden per Noisy-OR verrechnet (`1 − Π(1 − w)`); Treffer außerhalb der
+  ersten 800 Zeichen zählen mit Faktor 0,6. Schwellen (veränderbar unter „Regeln“): relevant ≥ 0,75, potenziell
+  ≥ 0,35, Mindestabstand zur zweitbesten Kategorie 0,15. Gegenindizien (`effect='not_relevant'`) wirken nur, wenn
+  kein positives Signal die Schwelle „potenziell“ erreicht – eine Spende in einem Newsletter bleibt in der Prüfung.
+- **Immobilien:** belastbare Merkmale (Stärke ≥ 0,8: Adresse mit Hausnummer, Kunden-/Vertragsnummer) erlauben
+  Sicherheiten bis 0,95, schwache bleiben bei 0,75 gedeckelt, der Aussteller allein bei 0,45. Zuordnung nur, wenn
+  kein zweiter Kandidat innerhalb des Mindestabstands liegt; sonst `immobilie_mehrdeutig` und keine Zuordnung.
+  Eine erkannte Immobilie stärkt nur Vermietungskategorien, die schon eigene Treffer haben (+0,3).
+- **Steuerjahr** gehört an die Zuordnung (`document_tax_assignments`), nicht an das Dokument: ein Dokument kann
+  mehreren Jahren zugeordnet werden, das Jahr darf offen bleiben (dann `jahr_unklar`).
+- **Historie:** `classification_history` erhält nur dann einen neuen Eintrag, wenn sich Status, Kategorie, Immobilie,
+  Jahre oder Hinweise ändern; `details_json` hält Treffer, Gegenindizien, Immobilien-Kandidaten und Jahresgrundlage.
+- **Manuell vor automatisch:** `documents.manually_reviewed=1` und Zeilen mit `source='manual'` werden von keinem
+  Lauf geändert; „Zurücksetzen“ ist ausdrücklich eine manuelle Aktion mit eigenem Historieneintrag.
 
 ## Duplikate
 

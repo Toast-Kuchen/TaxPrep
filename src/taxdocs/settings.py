@@ -20,6 +20,7 @@ DEFAULTS: dict[str, str] = {
     "cls.property_min": "0.5",
     "cls.property_high": "0.8",
     "cls.property_margin": "0.15",
+    "cls.year_min": "0.4",
 }
 
 

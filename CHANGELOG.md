@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.3.0 (Phase 3, Klassifizierung)
+
+- Regelbasierte Vorauswahl (lokal, ohne KI): 87 Standardregeln für alle 19 Kategorien samt Gegenindizien
+  (Newsletter, Logos, Signaturbilder, private Fotos). Regeln suchen in Text, Dateiname, Ordnerpfad, E-Mail-Betreff,
+  -Absender oder Aussteller; Treffer im Briefkopf zählen voll, weiter hinten im Text weniger. Mehrere Treffer werden
+  zu einer Sicherheit je Kategorie verrechnet (Noisy-OR).
+- Einstufung: *relevant*, *potenziell relevant* (Prüfung erforderlich), *vermutlich nicht relevant*, *nicht
+  klassifiziert*. Nichts wird endgültig ausgeschlossen: Gegenindizien greifen nur ohne positives Signal; Dokumente ohne
+  erkannten Text und Kategorien mit Abgrenzungsfrage (Anschaffungs-/Herstellungskosten, AfA) bleiben höchstens
+  „potenziell relevant“; mehrdeutige Kategorien werden zur Prüfung markiert.
+- Immobilien: eigene Stammdaten mit Erkennungsmerkmalen (Adresse mit Hausnummer, Kunden-/Vertragsnummer, IBAN,
+  Stichwort, Ordnername, Aussteller). Zuordnung nur mit belastbarem Merkmal; der Aussteller allein genügt nie, bei
+  mehreren ähnlich guten Treffern bleibt die Zuordnung offen. Schreibvarianten („Str.“/„Straße“) werden erkannt.
+- Steuerjahr: Zahlungsdatum vor Leistungszeitraum (ein Jahr) vor Rechnungsdatum; das Dokumentdatum bleibt nur ein
+  Vorschlag. Mehrjährige Zeiträume und Abweichungen werden markiert, nie geraten.
+- Nachvollziehbarkeit: je Dokument Historie mit Regel, Begründung, Sicherheit, Zeitpunkt und Quelle (auto/manuell);
+  ein neuer Eintrag entsteht nur, wenn sich das Ergebnis ändert.
+- Manuelle Korrektur (Status, mehrere Zeilen Jahr/Kategorie/Immobilie, interner Kommentar), „Vorschlag übernehmen“,
+  „nicht relevant“, Zurücksetzen auf automatisch, Sammelaktionen (übernehmen, nicht relevant, Immobilie, Jahr).
+  Manuell geprüfte Dokumente werden von keinem Lauf mehr verändert.
+- Oberfläche: Tab „Einstufung“ in der Dokumentansicht, erweiterte Filter (Steuerjahr, Kategorie, Immobilie,
+  Prüfstatus, Zahlungsdatum, ohne Jahr/Immobilie), Seiten „Manuelle Prüfung“, „Immobilien“, „Regeln“ (Regeln
+  bearbeiten, Schwellenwerte, Klassifizierung starten), Klassifizierung als Hintergrundauftrag mit Abbruch.
+- Migration `0004_classification` (neue Spalten und Tabelle `property_keys`; bestehende Daten bleiben erhalten).
+- Fix: Dokumentliste vertrug fehlende Daten nicht, wenn eine ganze Spalte leer war.
+- Hibiscus-Integration (Phase 5) entfällt vorerst (Entscheidung 22.12.2026).
+
 ## 0.2.0 (Phase 2, Textextraktion)
 
 - Textgewinnung: PDF (PyMuPDF; Seiten ohne Textebene werden per OCR gelesen), Bilder (OCR), DOCX (Absätze, Tabellen,

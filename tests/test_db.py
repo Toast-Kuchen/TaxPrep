@@ -29,7 +29,7 @@ def test_seeded_categories(conn):
 def test_migrations_are_applied_in_order_and_recorded(conn):
     versions = [r["version"] for r in conn.execute("SELECT version FROM schema_migrations ORDER BY version")]
     assert versions == [f.stem for f in sorted(db.MIGRATIONS_DIR.glob("*.sql"))]
-    assert versions[:3] == ["0001_initial", "0002_email_duplicates", "0003_extraction"]
+    assert versions[:4] == ["0001_initial", "0002_email_duplicates", "0003_extraction", "0004_classification"]
 
 
 def test_upgrade_from_version_1_keeps_data(tmp_path):
@@ -44,4 +44,29 @@ def test_upgrade_from_version_1_keeps_data(tmp_path):
     assert db.migrate(c) == expected
     row = c.execute("SELECT extraction_status, document_kind, extractor_version FROM documents").fetchone()
     assert tuple(row) == ("pending", None, None)       # bestehende Dokumente bleiben unberührt und gelten als offen
+    c.close()
+
+
+def test_upgrade_from_version_3_keeps_data_and_adds_classification_schema(tmp_path):
+    """Stand 0003 (Phase 2) mit vorhandenen Dokumenten und Zuordnungen wird verlustfrei auf Phase 3 gehoben."""
+    c = db.connect(tmp_path / "alt3.db")
+    c.execute("CREATE TABLE schema_migrations (version TEXT PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT (datetime('now')))")
+    for name in ("0001_initial", "0002_email_duplicates", "0003_extraction"):
+        c.executescript((db.MIGRATIONS_DIR / f"{name}.sql").read_text(encoding="utf-8"))
+        c.execute("INSERT INTO schema_migrations(version) VALUES (?)", (name,))
+    c.execute("INSERT INTO documents(sha256, file_name, file_type, size_bytes, classification_status) "
+              "VALUES ('abc', 'a.pdf', 'pdf', 1, 'potential')")
+    c.execute("INSERT INTO properties(name) VALUES ('Haus')")
+    c.execute("INSERT INTO tax_years(year) VALUES (2023)")
+    c.execute("INSERT INTO document_tax_assignments(document_id, tax_year, category_id, property_id, source) "
+              "VALUES (1, 2023, 1, 1, 'manual')")
+    c.commit()
+    assert db.migrate(c) == ["0004_classification"]
+    doc = c.execute("SELECT classification_status, classified_at, review_flags FROM documents").fetchone()
+    assert tuple(doc) == ("potential", None, None)
+    a = c.execute("SELECT tax_year, source, category_confidence FROM document_tax_assignments").fetchone()
+    assert tuple(a) == (2023, "manual", None)
+    assert c.execute("SELECT active FROM properties").fetchone()[0] == 1
+    review = {r["code"] for r in c.execute("SELECT code FROM tax_categories WHERE always_review=1")}
+    assert review == {"vv_anschaffung_herstellung", "vv_abschreibung"}
     c.close()

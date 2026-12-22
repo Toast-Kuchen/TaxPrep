@@ -1,0 +1,877 @@
+{
+ "version": 1,
+ "rules": [
+  {
+   "key": "est_arbeitslohn_werbungskosten.lohnsteuerbescheinigung",
+   "name": "Lohnsteuerbescheinigung",
+   "category": "est_arbeitslohn_werbungskosten",
+   "type": "keyword",
+   "pattern": "lohnsteuerbescheinigung",
+   "scope": "any",
+   "weight": 0.9,
+   "effect": "category"
+  },
+  {
+   "key": "est_arbeitslohn_werbungskosten.gehaltsabrechnung",
+   "name": "Gehalts-/Lohnabrechnung",
+   "category": "est_arbeitslohn_werbungskosten",
+   "type": "keyword",
+   "pattern": "gehaltsabrechnung|lohnabrechnung|entgeltabrechnung|verdienstabrechnung|gehaltsmitteilung",
+   "scope": "any",
+   "weight": 0.65,
+   "effect": "category"
+  },
+  {
+   "key": "est_arbeitslohn_werbungskosten.arbeitsvertrag",
+   "name": "Arbeitsvertrag",
+   "category": "est_arbeitslohn_werbungskosten",
+   "type": "keyword",
+   "pattern": "arbeitsvertrag|anstellungsvertrag|dienstvertrag",
+   "scope": "any",
+   "weight": 0.55,
+   "effect": "category"
+  },
+  {
+   "key": "est_arbeitslohn_werbungskosten.fahrtkosten",
+   "name": "Fahrtkosten zur Arbeit",
+   "category": "est_arbeitslohn_werbungskosten",
+   "type": "keyword",
+   "pattern": "entfernungspauschale|pendlerpauschale|fahrten zwischen wohnung und",
+   "scope": "any",
+   "weight": 0.5,
+   "effect": "category"
+  },
+  {
+   "key": "est_arbeitslohn_werbungskosten.arbeitsmittel",
+   "name": "Arbeitsmittel, Fortbildung, Reisekosten",
+   "category": "est_arbeitslohn_werbungskosten",
+   "type": "keyword",
+   "pattern": "arbeitsmittel|fachliteratur|berufskleidung|arbeitszimmer|homeoffice|fortbildung|seminargebuehr|reisekostenabrechnung|dienstreise|kongressgebuehr",
+   "scope": "any",
+   "weight": 0.45,
+   "effect": "category"
+  },
+  {
+   "key": "est_arbeitslohn_werbungskosten.berufsverband",
+   "name": "Gewerkschaft, Berufsverband",
+   "category": "est_arbeitslohn_werbungskosten",
+   "type": "keyword",
+   "pattern": "gewerkschaft|berufsverband|aerztekammer|kammerbeitrag",
+   "scope": "any",
+   "weight": 0.4,
+   "effect": "category"
+  },
+  {
+   "key": "est_arbeitslohn_werbungskosten.bewerbung",
+   "name": "Bewerbungskosten",
+   "category": "est_arbeitslohn_werbungskosten",
+   "type": "keyword",
+   "pattern": "bewerbungskosten|bewerbungsunterlagen",
+   "scope": "any",
+   "weight": 0.4,
+   "effect": "category"
+  },
+  {
+   "key": "est_arbeitslohn_werbungskosten.ag_bescheinigung",
+   "name": "Bescheinigung des Arbeitgebers",
+   "category": "est_arbeitslohn_werbungskosten",
+   "type": "keyword",
+   "pattern": "arbeitgeberbescheinigung|bescheinigung des arbeitgebers|jahresentgeltmeldung|sozialversicherungsnachweis",
+   "scope": "any",
+   "weight": 0.6,
+   "effect": "category"
+  },
+  {
+   "key": "est_arbeitslohn_werbungskosten.altersteilzeit",
+   "name": "Altersteilzeit",
+   "category": "est_arbeitslohn_werbungskosten",
+   "type": "keyword",
+   "pattern": "altersteilzeit|aufstockungsbetrag|blockmodell",
+   "scope": "any",
+   "weight": 0.55,
+   "effect": "category"
+  },
+  {
+   "key": "est_versicherungen_vorsorge.para10",
+   "name": "Bescheinigung nach § 10 EStG",
+   "category": "est_versicherungen_vorsorge",
+   "type": "regex",
+   "pattern": "(?:bescheinigung|nachweis)[^.\\n]{0,40}§\\s?10\\b",
+   "scope": "any",
+   "weight": 0.9,
+   "effect": "category"
+  },
+  {
+   "key": "est_versicherungen_vorsorge.kv_pv",
+   "name": "Kranken-/Pflegeversicherung",
+   "category": "est_versicherungen_vorsorge",
+   "type": "keyword",
+   "pattern": "krankenversicherung|pflegeversicherung|beitragsbescheinigung|krankenkasse",
+   "scope": "any",
+   "weight": 0.6,
+   "effect": "category"
+  },
+  {
+   "key": "est_versicherungen_vorsorge.haftpflicht",
+   "name": "Haftpflicht, Unfall, Berufsunfähigkeit",
+   "category": "est_versicherungen_vorsorge",
+   "type": "keyword",
+   "pattern": "privathaftpflicht|haftpflichtversicherung|unfallversicherung|berufsunfaehigkeit|risikolebensversicherung|erwerbsunfaehigkeit",
+   "scope": "any",
+   "weight": 0.55,
+   "effect": "category"
+  },
+  {
+   "key": "est_versicherungen_vorsorge.altersvorsorge",
+   "name": "Altersvorsorge (Rürup, Riester)",
+   "category": "est_versicherungen_vorsorge",
+   "type": "keyword",
+   "pattern": "ruerup|basisrente|riester|zulagenbescheinigung|altersvorsorgevertrag|rentenversicherung",
+   "scope": "any",
+   "weight": 0.6,
+   "effect": "category"
+  },
+  {
+   "key": "est_versicherungen_vorsorge.versicherung_allg",
+   "name": "Versicherung allgemein",
+   "category": "est_versicherungen_vorsorge",
+   "type": "keyword",
+   "pattern": "versicherungsschein|versicherungsbeitrag|beitragsrechnung|versicherungsnachweis|police",
+   "scope": "any",
+   "weight": 0.35,
+   "effect": "category"
+  },
+  {
+   "key": "est_versicherungen_vorsorge.hausrat",
+   "name": "Hausratversicherung",
+   "category": "est_versicherungen_vorsorge",
+   "type": "keyword",
+   "pattern": "hausratversicherung",
+   "scope": "any",
+   "weight": 0.3,
+   "effect": "category"
+  },
+  {
+   "key": "est_handwerkerleistungen.para35a",
+   "name": "Verweis auf § 35a EStG",
+   "category": "est_handwerkerleistungen",
+   "type": "regex",
+   "pattern": "§\\s?35a",
+   "scope": "any",
+   "weight": 0.6,
+   "effect": "category"
+  },
+  {
+   "key": "est_handwerkerleistungen.handwerker",
+   "name": "Handwerkerrechnung (Arbeitskosten)",
+   "category": "est_handwerkerleistungen",
+   "type": "keyword",
+   "pattern": "handwerkerleistung|arbeitskosten|lohnkosten|arbeitsleistung|montagekosten|fahrtkosten und arbeitszeit|lohnanteil",
+   "scope": "any",
+   "weight": 0.45,
+   "effect": "category"
+  },
+  {
+   "key": "est_handwerkerleistungen.gewerke",
+   "name": "Gewerke",
+   "category": "est_handwerkerleistungen",
+   "type": "keyword",
+   "pattern": "malerarbeiten|elektroinstallation|sanitaerinstallation|dachdecker|tischlerarbeiten|heizungsbau|fliesenleger|schlosser|glaserei|klempner",
+   "scope": "any",
+   "weight": 0.4,
+   "effect": "category"
+  },
+  {
+   "key": "est_haushaltsnahe_dienstleistungen.haushaltsnah",
+   "name": "Haushaltsnahe Dienstleistung",
+   "category": "est_haushaltsnahe_dienstleistungen",
+   "type": "keyword",
+   "pattern": "haushaltsnahe|haushaltshilfe|reinigungsdienst|reinigungskraft|haushaltsservice|putzhilfe",
+   "scope": "any",
+   "weight": 0.7,
+   "effect": "category"
+  },
+  {
+   "key": "est_haushaltsnahe_dienstleistungen.garten",
+   "name": "Garten-/Winterdienst, Hausmeister",
+   "category": "est_haushaltsnahe_dienstleistungen",
+   "type": "keyword",
+   "pattern": "gartenpflege|winterdienst|hausmeisterdienst|hausmeisterservice|treppenhausreinigung|rasenpflege|baumpflege",
+   "scope": "any",
+   "weight": 0.5,
+   "effect": "category"
+  },
+  {
+   "key": "est_haushaltsnahe_dienstleistungen.pflege",
+   "name": "Pflege- und Betreuungsdienst",
+   "category": "est_haushaltsnahe_dienstleistungen",
+   "type": "keyword",
+   "pattern": "pflegedienst|haushaltsnahe pflege|betreuungsdienst|essen auf raedern",
+   "scope": "any",
+   "weight": 0.5,
+   "effect": "category"
+  },
+  {
+   "key": "est_haushaltsnahe_dienstleistungen.minijob",
+   "name": "Minijob im Haushalt",
+   "category": "est_haushaltsnahe_dienstleistungen",
+   "type": "keyword",
+   "pattern": "haushaltsscheck|minijob im privathaushalt|haushaltshilfe minijob",
+   "scope": "any",
+   "weight": 0.6,
+   "effect": "category"
+  },
+  {
+   "key": "est_haushaltsnahe_dienstleistungen.schornstein",
+   "name": "Schornsteinfeger",
+   "category": "est_haushaltsnahe_dienstleistungen",
+   "type": "keyword",
+   "pattern": "schornsteinfeger|kaminkehrer",
+   "scope": "any",
+   "weight": 0.45,
+   "effect": "category"
+  },
+  {
+   "key": "est_aussergewoehnliche_belastungen.arzt",
+   "name": "Arzt-/Zahnarztrechnung, Rezept",
+   "category": "est_aussergewoehnliche_belastungen",
+   "type": "keyword",
+   "pattern": "arztrechnung|zahnarztrechnung|heilpraktiker|privatrechnung|goae|rezept|zuzahlung|krankenhaus|rehabilitation|physiotherapie",
+   "scope": "any",
+   "weight": 0.5,
+   "effect": "category"
+  },
+  {
+   "key": "est_aussergewoehnliche_belastungen.hilfsmittel",
+   "name": "Brille, Hilfsmittel, Kur",
+   "category": "est_aussergewoehnliche_belastungen",
+   "type": "keyword",
+   "pattern": "brillenrechnung|hoergeraet|hilfsmittel|kurkosten|zahnersatz|heil- und kostenplan",
+   "scope": "any",
+   "weight": 0.5,
+   "effect": "category"
+  },
+  {
+   "key": "est_aussergewoehnliche_belastungen.pflegekosten",
+   "name": "Pflegekosten, Behinderung",
+   "category": "est_aussergewoehnliche_belastungen",
+   "type": "keyword",
+   "pattern": "pflegekosten|pflegegrad|schwerbehindertenausweis|behindertenpauschbetrag|grad der behinderung",
+   "scope": "any",
+   "weight": 0.6,
+   "effect": "category"
+  },
+  {
+   "key": "est_aussergewoehnliche_belastungen.bestattung",
+   "name": "Bestattungskosten",
+   "category": "est_aussergewoehnliche_belastungen",
+   "type": "keyword",
+   "pattern": "bestattungskosten|beerdigungskosten|sterbeurkunde|bestattungsinstitut",
+   "scope": "any",
+   "weight": 0.6,
+   "effect": "category"
+  },
+  {
+   "key": "est_aussergewoehnliche_belastungen.scheidung",
+   "name": "Prozess-, Scheidungskosten",
+   "category": "est_aussergewoehnliche_belastungen",
+   "type": "keyword",
+   "pattern": "scheidungskosten|prozesskosten|gerichtskosten|anwaltsrechnung familienrecht",
+   "scope": "any",
+   "weight": 0.4,
+   "effect": "category"
+  },
+  {
+   "key": "est_spenden.zuwendung",
+   "name": "Zuwendungsbestätigung",
+   "category": "est_spenden",
+   "type": "keyword",
+   "pattern": "zuwendungsbestaetigung|spendenbescheinigung|spendenquittung|bestaetigung ueber zuwendungen|zuwendungsbescheinigung",
+   "scope": "any",
+   "weight": 0.9,
+   "effect": "category"
+  },
+  {
+   "key": "est_spenden.spende",
+   "name": "Spende",
+   "category": "est_spenden",
+   "type": "word",
+   "pattern": "spende|spenden|mitgliedsbeitrag verein|foerdermitglied|gemeinnuetzig|parteispende|mitgliedsbeitrag partei",
+   "scope": "any",
+   "weight": 0.4,
+   "effect": "category"
+  },
+  {
+   "key": "est_spenden.para10b",
+   "name": "Verweis auf § 10b EStG",
+   "category": "est_spenden",
+   "type": "regex",
+   "pattern": "§\\s?10b",
+   "scope": "any",
+   "weight": 0.6,
+   "effect": "category"
+  },
+  {
+   "key": "est_kinderbetreuung_ausbildung.kita",
+   "name": "Kita, Hort, Betreuung",
+   "category": "est_kinderbetreuung_ausbildung",
+   "type": "keyword",
+   "pattern": "kindergarten|kita|krippe|tagesmutter|hortgebuehr|kinderbetreuung|betreuungskosten|betreuungsvertrag|ganztagsbetreuung|tagespflege",
+   "scope": "any",
+   "weight": 0.55,
+   "effect": "category"
+  },
+  {
+   "key": "est_kinderbetreuung_ausbildung.schule",
+   "name": "Schulgeld, Schulbescheinigung",
+   "category": "est_kinderbetreuung_ausbildung",
+   "type": "keyword",
+   "pattern": "schulgeld|schulbescheinigung|schulvertrag|privatschule|nachhilfe",
+   "scope": "any",
+   "weight": 0.5,
+   "effect": "category"
+  },
+  {
+   "key": "est_kinderbetreuung_ausbildung.studium",
+   "name": "Studium, Ausbildung",
+   "category": "est_kinderbetreuung_ausbildung",
+   "type": "keyword",
+   "pattern": "immatrikulationsbescheinigung|studienbescheinigung|semesterbeitrag|studiengebuehr|ausbildungsvertrag|bafoeg|ausbildungsnachweis|studienplatz",
+   "scope": "any",
+   "weight": 0.55,
+   "effect": "category"
+  },
+  {
+   "key": "est_kinderbetreuung_ausbildung.kindergeld",
+   "name": "Kindergeld",
+   "category": "est_kinderbetreuung_ausbildung",
+   "type": "keyword",
+   "pattern": "kindergeld|familienkasse|kinderfreibetrag|kinderzuschlag|kindergeldbescheid",
+   "scope": "any",
+   "weight": 0.6,
+   "effect": "category"
+  },
+  {
+   "key": "est_sonstiges.stbescheid",
+   "name": "Steuerbescheid",
+   "category": "est_sonstiges",
+   "type": "keyword",
+   "pattern": "einkommensteuerbescheid|steuerbescheid|bescheid ueber einkommensteuer|vorauszahlungsbescheid|aenderungsbescheid|einspruchsentscheidung",
+   "scope": "any",
+   "weight": 0.8,
+   "effect": "category"
+  },
+  {
+   "key": "est_sonstiges.steuer_allg",
+   "name": "Steuererklärung, ELSTER",
+   "category": "est_sonstiges",
+   "type": "keyword",
+   "pattern": "steuererklaerung|elster|steuernummer|identifikationsnummer|finanzamt|steuer-id",
+   "scope": "any",
+   "weight": 0.35,
+   "effect": "category"
+  },
+  {
+   "key": "est_sonstiges.kapital",
+   "name": "Kapitalerträge",
+   "category": "est_sonstiges",
+   "type": "keyword",
+   "pattern": "jahressteuerbescheinigung|steuerbescheinigung kapital|kapitalertragsteuer|freistellungsauftrag|erträgnisaufstellung|ertraegnisaufstellung|dividendenabrechnung|zinsabrechnung|anlage kap|verlustverrechnung",
+   "scope": "any",
+   "weight": 0.65,
+   "effect": "category"
+  },
+  {
+   "key": "est_sonstiges.rente",
+   "name": "Renten, Lohnersatz",
+   "category": "est_sonstiges",
+   "type": "keyword",
+   "pattern": "rentenbezugsmitteilung|rentenbescheid|rentenanpassung|elterngeld|krankengeld|arbeitslosengeld|kurzarbeitergeld|insolvenzgeld|versorgungsbezuege|betriebsrente",
+   "scope": "any",
+   "weight": 0.6,
+   "effect": "category"
+  },
+  {
+   "key": "est_sonstiges.veraeusserung",
+   "name": "Veräußerungsgeschäfte",
+   "category": "est_sonstiges",
+   "type": "keyword",
+   "pattern": "veraeusserungsgewinn|spekulationsgeschaeft|privates veraeusserungsgeschaeft|verkaufsabrechnung",
+   "scope": "any",
+   "weight": 0.5,
+   "effect": "category"
+  },
+  {
+   "key": "est_sonstiges.nachzahlung",
+   "name": "Steuernachzahlung/-erstattung",
+   "category": "est_sonstiges",
+   "type": "keyword",
+   "pattern": "steuererstattung|steuernachzahlung|nachzahlung einkommensteuer|solidaritaetszuschlag|kirchensteuer",
+   "scope": "any",
+   "weight": 0.45,
+   "effect": "category"
+  },
+  {
+   "key": "vv_mieteinnahmen.mietvertrag",
+   "name": "Mietvertrag",
+   "category": "vv_mieteinnahmen",
+   "type": "keyword",
+   "pattern": "mietvertrag|mietverhaeltnis|untermietvertrag|gewerbemietvertrag",
+   "scope": "any",
+   "weight": 0.7,
+   "effect": "category"
+  },
+  {
+   "key": "vv_mieteinnahmen.mietzahlung",
+   "name": "Mietzahlung, Mietaufstellung",
+   "category": "vv_mieteinnahmen",
+   "type": "keyword",
+   "pattern": "mieteingang|mietzahlung|mietaufstellung|mietuebersicht|mietquittung|mietzins|kaltmiete|nettokaltmiete",
+   "scope": "any",
+   "weight": 0.6,
+   "effect": "category"
+  },
+  {
+   "key": "vv_mieteinnahmen.mietanpassung",
+   "name": "Mieterhöhung, Staffel-/Indexmiete",
+   "category": "vv_mieteinnahmen",
+   "type": "keyword",
+   "pattern": "mieterhoehung|staffelmiete|indexmiete|mietanpassung|mietspiegel|zustimmung zur mieterhoehung",
+   "scope": "any",
+   "weight": 0.6,
+   "effect": "category"
+  },
+  {
+   "key": "vv_mieteinnahmen.kaution",
+   "name": "Mietkaution",
+   "category": "vv_mieteinnahmen",
+   "type": "keyword",
+   "pattern": "mietkaution|kautionsabrechnung|kautionskonto|mietbuergschaft",
+   "scope": "any",
+   "weight": 0.5,
+   "effect": "category"
+  },
+  {
+   "key": "vv_mieteinnahmen.mieter",
+   "name": "Mieter, Vermieter",
+   "category": "vv_mieteinnahmen",
+   "type": "word",
+   "pattern": "mieter|vermieter|mieterin|untermieter|mietverhaeltnis",
+   "scope": "any",
+   "weight": 0.3,
+   "effect": "category"
+  },
+  {
+   "key": "vv_mieteinnahmen.kuendigung",
+   "name": "Mietkündigung, Wohnungsübergabe",
+   "category": "vv_mieteinnahmen",
+   "type": "keyword",
+   "pattern": "wohnungsuebergabe|uebergabeprotokoll|mieterkuendigung|kuendigung des mietverhaeltnisses|nachmieter",
+   "scope": "any",
+   "weight": 0.5,
+   "effect": "category"
+  },
+  {
+   "key": "vv_nebenkosteneinnahmen.vorauszahlung",
+   "name": "Nebenkostenvorauszahlung",
+   "category": "vv_nebenkosteneinnahmen",
+   "type": "keyword",
+   "pattern": "nebenkostenvorauszahlung|betriebskostenvorauszahlung|nebenkostenvorschuss|nebenkostenpauschale|nk-vorauszahlung",
+   "scope": "any",
+   "weight": 0.6,
+   "effect": "category"
+  },
+  {
+   "key": "vv_nebenkosteneinnahmen.abrechnung",
+   "name": "Nebenkostenabrechnung",
+   "category": "vv_nebenkosteneinnahmen",
+   "type": "keyword",
+   "pattern": "nebenkostenabrechnung|betriebskostenabrechnung",
+   "scope": "any",
+   "weight": 0.55,
+   "effect": "category",
+   "note": "Kann Einnahme (an Mieter) oder Ausgabe (von Verwaltung) sein – bitte prüfen."
+  },
+  {
+   "key": "vv_nebenkosteneinnahmen.umlage",
+   "name": "Umlage auf Mieter",
+   "category": "vv_nebenkosteneinnahmen",
+   "type": "keyword",
+   "pattern": "umlageschluessel|umlagefaehig|betriebskostenspiegel|verteilerschluessel",
+   "scope": "any",
+   "weight": 0.3,
+   "effect": "category"
+  },
+  {
+   "key": "vv_hausverwaltung.verwaltung",
+   "name": "Hausverwaltung",
+   "category": "vv_hausverwaltung",
+   "type": "keyword",
+   "pattern": "hausverwaltung|verwaltergebuehr|verwaltungskosten|verwaltervertrag|verwaltungsgebuehr|mietverwaltung|sondereigentumsverwaltung",
+   "scope": "any",
+   "weight": 0.65,
+   "effect": "category"
+  },
+  {
+   "key": "vv_hausverwaltung.weg",
+   "name": "WEG: Hausgeld, Wirtschaftsplan",
+   "category": "vv_hausverwaltung",
+   "type": "keyword",
+   "pattern": "hausgeldabrechnung|hausgeld|wirtschaftsplan|eigentuemerversammlung|beschlussprotokoll|weg-verwaltung|wohnungseigentuemergemeinschaft|instandhaltungsruecklage|jahresabrechnung weg",
+   "scope": "any",
+   "weight": 0.65,
+   "effect": "category"
+  },
+  {
+   "key": "vv_hausverwaltung.verwalterabrechnung",
+   "name": "Verwalterabrechnung",
+   "category": "vv_hausverwaltung",
+   "type": "keyword",
+   "pattern": "verwalterabrechnung|abrechnung der hausverwaltung|einzelabrechnung hausgeld",
+   "scope": "any",
+   "weight": 0.75,
+   "effect": "category"
+  },
+  {
+   "key": "vv_reparaturen_instandhaltung.reparatur",
+   "name": "Reparatur, Instandhaltung",
+   "category": "vv_reparaturen_instandhaltung",
+   "type": "keyword",
+   "pattern": "reparatur|instandhaltung|instandsetzung|rohrbruch|wasserschaden|schadensbeseitigung|schadensregulierung",
+   "scope": "any",
+   "weight": 0.5,
+   "effect": "category"
+  },
+  {
+   "key": "vv_reparaturen_instandhaltung.wartung",
+   "name": "Wartung, Schönheitsreparaturen",
+   "category": "vv_reparaturen_instandhaltung",
+   "type": "keyword",
+   "pattern": "heizungswartung|wartungsvertrag|schoenheitsreparatur|malerarbeiten|renovierung|rauchmelderwartung|legionellenpruefung|thermenwartung",
+   "scope": "any",
+   "weight": 0.5,
+   "effect": "category"
+  },
+  {
+   "key": "vv_reparaturen_instandhaltung.gewerke",
+   "name": "Handwerkerleistungen",
+   "category": "vv_reparaturen_instandhaltung",
+   "type": "keyword",
+   "pattern": "handwerkerrechnung|dachreparatur|sanitaerinstallation|elektroinstallation|fliesenleger|klempner|schlosser|tischlerarbeiten",
+   "scope": "any",
+   "weight": 0.4,
+   "effect": "category"
+  },
+  {
+   "key": "vv_reparaturen_instandhaltung.sanierung",
+   "name": "Sanierung/Modernisierung",
+   "category": "vv_reparaturen_instandhaltung",
+   "type": "keyword",
+   "pattern": "sanierung|modernisierung|erneuerung|austausch der|einbau",
+   "scope": "any",
+   "weight": 0.35,
+   "effect": "category",
+   "note": "Abgrenzung zu Herstellungskosten prüfen."
+  },
+  {
+   "key": "vv_versicherungen.gebaeude",
+   "name": "Gebäudeversicherung",
+   "category": "vv_versicherungen",
+   "type": "keyword",
+   "pattern": "gebaeudeversicherung|wohngebaeudeversicherung|gebaeude-versicherung|feuerversicherung|sturmversicherung|leitungswasserversicherung",
+   "scope": "any",
+   "weight": 0.8,
+   "effect": "category"
+  },
+  {
+   "key": "vv_versicherungen.haus_grund",
+   "name": "Haus- und Grundbesitzerhaftpflicht",
+   "category": "vv_versicherungen",
+   "type": "keyword",
+   "pattern": "haus- und grundbesitzerhaftpflicht|haus und grundbesitzerhaftpflicht|grundbesitzerhaftpflicht|vermieterhaftpflicht|bauherrenhaftpflicht",
+   "scope": "any",
+   "weight": 0.8,
+   "effect": "category"
+  },
+  {
+   "key": "vv_versicherungen.weitere",
+   "name": "Elementar-, Glas-, Mietausfall-, Rechtsschutz",
+   "category": "vv_versicherungen",
+   "type": "keyword",
+   "pattern": "elementarschadenversicherung|glasversicherung|mietausfallversicherung|vermieterrechtsschutz|mietrechtsschutz|immobilienrechtsschutz",
+   "scope": "any",
+   "weight": 0.7,
+   "effect": "category"
+  },
+  {
+   "key": "vv_grundsteuer.bescheid",
+   "name": "Grundsteuerbescheid",
+   "category": "vv_grundsteuer",
+   "type": "keyword",
+   "pattern": "grundsteuerbescheid|grundsteuermessbescheid|grundsteuerwertbescheid|grundbesitzabgabenbescheid|grundbesitzabgaben|abgabenbescheid",
+   "scope": "any",
+   "weight": 0.9,
+   "effect": "category"
+  },
+  {
+   "key": "vv_grundsteuer.grundsteuer",
+   "name": "Grundsteuer",
+   "category": "vv_grundsteuer",
+   "type": "keyword",
+   "pattern": "grundsteuer|grundsteuerreform|hebesatz",
+   "scope": "any",
+   "weight": 0.65,
+   "effect": "category"
+  },
+  {
+   "key": "vv_finanzierungskosten.zinsbescheinigung",
+   "name": "Zinsbescheinigung",
+   "category": "vv_finanzierungskosten",
+   "type": "keyword",
+   "pattern": "zinsbescheinigung|jahreszinsbescheinigung|bescheinigung ueber gezahlte zinsen|zinsen und tilgung|jahreskontoauszug darlehen|schuldzinsen|zinsbescheid",
+   "scope": "any",
+   "weight": 0.85,
+   "effect": "category"
+  },
+  {
+   "key": "vv_finanzierungskosten.darlehen",
+   "name": "Darlehen, Kredit",
+   "category": "vv_finanzierungskosten",
+   "type": "keyword",
+   "pattern": "darlehensvertrag|kreditvertrag|annuitaetendarlehen|tilgungsplan|darlehenskonto|forwarddarlehen|bausparvertrag|immobiliendarlehen|baufinanzierung|baudarlehen|kreditkonto",
+   "scope": "any",
+   "weight": 0.65,
+   "effect": "category"
+  },
+  {
+   "key": "vv_finanzierungskosten.kosten",
+   "name": "Disagio, Bereitstellungszinsen, Grundschuld",
+   "category": "vv_finanzierungskosten",
+   "type": "keyword",
+   "pattern": "disagio|bereitstellungszinsen|grundschuld|vorfaelligkeitsentschaedigung|bearbeitungsgebuehr darlehen|schuldumschreibung|kontofuehrungsgebuehr darlehen",
+   "scope": "any",
+   "weight": 0.55,
+   "effect": "category"
+  },
+  {
+   "key": "vv_finanzierungskosten.finanzierung",
+   "name": "Finanzierung",
+   "category": "vv_finanzierungskosten",
+   "type": "keyword",
+   "pattern": "finanzierung|tilgung|zinssatz|sollzins|effektivzins",
+   "scope": "any",
+   "weight": 0.3,
+   "effect": "category"
+  },
+  {
+   "key": "vv_sonstige_betriebskosten.abfall",
+   "name": "Müll, Abwasser, Straßenreinigung",
+   "category": "vv_sonstige_betriebskosten",
+   "type": "keyword",
+   "pattern": "muellgebuehr|abfallgebuehr|abfallentsorgung|abwassergebuehr|schmutzwasser|niederschlagswasser|strassenreinigung|wasser/abwasser|wasserversorgung|entwaesserung",
+   "scope": "any",
+   "weight": 0.55,
+   "effect": "category"
+  },
+  {
+   "key": "vv_sonstige_betriebskosten.energie",
+   "name": "Heizung, Allgemeinstrom, Fernwärme",
+   "category": "vv_sonstige_betriebskosten",
+   "type": "keyword",
+   "pattern": "heizkostenabrechnung|waermelieferung|fernwaerme|gaslieferung|allgemeinstrom|hausstrom|energieabrechnung|brennstoff|heizoel",
+   "scope": "any",
+   "weight": 0.5,
+   "effect": "category"
+  },
+  {
+   "key": "vv_sonstige_betriebskosten.hausdienste",
+   "name": "Hausreinigung, Gartenpflege, Aufzug, Kabel",
+   "category": "vv_sonstige_betriebskosten",
+   "type": "keyword",
+   "pattern": "hausreinigung|treppenhausreinigung|gartenpflege|winterdienst|aufzugswartung|kabelanschluss|hausmeister|ungezieferbekaempfung|schornsteinfeger",
+   "scope": "any",
+   "weight": 0.5,
+   "effect": "category"
+  },
+  {
+   "key": "vv_sonstige_betriebskosten.betriebskosten",
+   "name": "Betriebskosten allgemein",
+   "category": "vv_sonstige_betriebskosten",
+   "type": "keyword",
+   "pattern": "betriebskosten|nebenkosten|umlagefaehige kosten",
+   "scope": "any",
+   "weight": 0.35,
+   "effect": "category"
+  },
+  {
+   "key": "vv_sonstige_betriebskosten.hausgeld_anteil",
+   "name": "Hausgeld (nicht umlagefähiger Teil)",
+   "category": "vv_sonstige_betriebskosten",
+   "type": "keyword",
+   "pattern": "hausgeld",
+   "scope": "any",
+   "weight": 0.25,
+   "effect": "category"
+  },
+  {
+   "key": "vv_weitere_werbungskosten.makler",
+   "name": "Inserat, Mieterwechsel",
+   "category": "vv_weitere_werbungskosten",
+   "type": "keyword",
+   "pattern": "immoscout|immobilienscout|inserat|mieterwechsel|mietersuche|schufa-auskunft|mieterselbstauskunft|mietinteressent",
+   "scope": "any",
+   "weight": 0.45,
+   "effect": "category"
+  },
+  {
+   "key": "vv_weitere_werbungskosten.beratung",
+   "name": "Steuer-, Rechtsberatung",
+   "category": "vv_weitere_werbungskosten",
+   "type": "keyword",
+   "pattern": "steuerberatung|rechtsberatung|anwaltsrechnung|mahnverfahren|raeumungsklage|mahnbescheid|inkasso",
+   "scope": "any",
+   "weight": 0.4,
+   "effect": "category"
+  },
+  {
+   "key": "vv_weitere_werbungskosten.kosten",
+   "name": "Kontoführung, Porto, Fahrten",
+   "category": "vv_weitere_werbungskosten",
+   "type": "keyword",
+   "pattern": "kontofuehrungsgebuehr|porto|fahrtkosten vermietung|fahrtenbuch|fachliteratur|grundbuchauszug gebuehr",
+   "scope": "any",
+   "weight": 0.3,
+   "effect": "category"
+  },
+  {
+   "key": "vv_anschaffung_herstellung.kauf",
+   "name": "Kaufvertrag, Notar, Grundbuch",
+   "category": "vv_anschaffung_herstellung",
+   "type": "keyword",
+   "pattern": "grundstueckskaufvertrag|notarieller kaufvertrag|kaufvertrag ueber|notarvertrag|notarkosten|grundbuchauszug|auflassungsvormerkung|teilungserklaerung|uebergabeprotokoll kauf|eigentumswohnung kaufvertrag",
+   "scope": "any",
+   "weight": 0.7,
+   "effect": "category"
+  },
+  {
+   "key": "vv_anschaffung_herstellung.grunderwerb",
+   "name": "Grunderwerbsteuer",
+   "category": "vv_anschaffung_herstellung",
+   "type": "keyword",
+   "pattern": "grunderwerbsteuer|grunderwerbsteuerbescheid",
+   "scope": "any",
+   "weight": 0.8,
+   "effect": "category"
+  },
+  {
+   "key": "vv_anschaffung_herstellung.bau",
+   "name": "Bau, Herstellung",
+   "category": "vv_anschaffung_herstellung",
+   "type": "keyword",
+   "pattern": "baugenehmigung|bauantrag|bauabnahme|architektenvertrag|bauleistung|schlussrechnung|bautraegervertrag|rohbau|herstellungskosten|anbau|dachausbau|aufstockung",
+   "scope": "any",
+   "weight": 0.6,
+   "effect": "category"
+  },
+  {
+   "key": "vv_anschaffung_herstellung.anschaffungskosten",
+   "name": "Anschaffungs-(neben-)kosten",
+   "category": "vv_anschaffung_herstellung",
+   "type": "keyword",
+   "pattern": "anschaffungskosten|anschaffungsnebenkosten|maklerprovision|maklercourtage|kaufnebenkosten|erwerbsnebenkosten",
+   "scope": "any",
+   "weight": 0.6,
+   "effect": "category"
+  },
+  {
+   "key": "vv_anschaffung_herstellung.modernisierung",
+   "name": "Umfassende Modernisierung",
+   "category": "vv_anschaffung_herstellung",
+   "type": "keyword",
+   "pattern": "energetische sanierung|kernsanierung|grundlegende modernisierung|erweiterungsbau|umbau",
+   "scope": "any",
+   "weight": 0.45,
+   "effect": "category"
+  },
+  {
+   "key": "vv_abschreibung.afa",
+   "name": "Absetzung für Abnutzung",
+   "category": "vv_abschreibung",
+   "type": "word",
+   "pattern": "afa|absetzung fuer abnutzung|abschreibung|sonderabschreibung|abschreibungsplan|anlagenspiegel",
+   "scope": "any",
+   "weight": 0.7,
+   "effect": "category"
+  },
+  {
+   "key": "vv_abschreibung.kpa",
+   "name": "Kaufpreisaufteilung, Gutachten",
+   "category": "vv_abschreibung",
+   "type": "keyword",
+   "pattern": "kaufpreisaufteilung|gebaeudeanteil|bodenrichtwert|restnutzungsdauer|verkehrswertgutachten|wertgutachten|bodenwertanteil",
+   "scope": "any",
+   "weight": 0.8,
+   "effect": "category"
+  },
+  {
+   "key": "neg.newsletter",
+   "name": "Newsletter / Werbung",
+   "category": null,
+   "type": "keyword",
+   "pattern": "newsletter|unsubscribe|abmelden|abbestellen|gewinnspiel|rabattcode|jetzt bestellen|angebot nur heute|werbung|sonderangebot|gutscheincode",
+   "scope": "text",
+   "weight": 0.6,
+   "effect": "not_relevant"
+  },
+  {
+   "key": "neg.newsletter_sender",
+   "name": "Newsletter-/Marketing-Absender",
+   "category": null,
+   "type": "keyword",
+   "pattern": "newsletter|marketing|mailing|promo|aktion@|angebote@|news@",
+   "scope": "sender",
+   "weight": 0.5,
+   "effect": "not_relevant"
+  },
+  {
+   "key": "neg.logo_name",
+   "name": "Logo, Signatur, Social-Media-Bild",
+   "category": null,
+   "type": "regex",
+   "pattern": "(?:^|[^a-z])(?:logo|signature|signatur|banner|spacer|pixel|facebook|twitter|linkedin|instagram|xing|youtube|footer|header)(?:[^a-z]|$)",
+   "scope": "filename",
+   "weight": 0.75,
+   "effect": "not_relevant"
+  },
+  {
+   "key": "neg.image_nnn",
+   "name": "Eingebettetes Mailbild (imageNNN)",
+   "category": null,
+   "type": "regex",
+   "pattern": "^image\\d{3}\\.(?:png|jpe?g|gif)$",
+   "scope": "filename",
+   "weight": 0.75,
+   "effect": "not_relevant"
+  },
+  {
+   "key": "neg.signature_files",
+   "name": "Signatur-/Kalenderdateien",
+   "category": null,
+   "type": "regex",
+   "pattern": "\\.(?:vcf|ics|p7s|p7m|asc|sig)$|^smime|^winmail\\.dat$|^noname$",
+   "scope": "filename",
+   "weight": 0.75,
+   "effect": "not_relevant"
+  },
+  {
+   "key": "neg.ausweis_privat",
+   "name": "Privates Foto / Screenshot",
+   "category": null,
+   "type": "regex",
+   "pattern": "^(?:img|dsc|pxl|screenshot|bildschirmfoto)[_\\- ]?\\d",
+   "scope": "filename",
+   "weight": 0.5,
+   "effect": "not_relevant"
+  }
+ ]
+}

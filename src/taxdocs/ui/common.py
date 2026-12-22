@@ -14,8 +14,8 @@ def fmt_size(n: int) -> str:
 
 
 def fmt_date(iso: str | None) -> str:
-    """ISO-Datum → TT.MM.JJJJ (leer bleibt leer)."""
-    if not iso:
+    """ISO-Datum → TT.MM.JJJJ (leer bleibt leer; pandas liefert für fehlende Werte auch NaN)."""
+    if not isinstance(iso, str) or not iso:
         return ""
     try:
         return date.fromisoformat(iso[:10]).strftime("%d.%m.%Y")
@@ -24,7 +24,7 @@ def fmt_date(iso: str | None) -> str:
 
 
 def fmt_amount(value: float | None, currency: str | None) -> str:
-    if value is None:
+    if value is None or value != value:   # None oder NaN
         return ""
     s = f"{value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
     return f"{s} {currency or ''}".strip()

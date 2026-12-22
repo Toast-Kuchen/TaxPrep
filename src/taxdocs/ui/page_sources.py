@@ -92,6 +92,17 @@ def render(conn) -> None:  # noqa: ANN001
             st.rerun()
     st.caption(f"Temporäre OCR-Dateien liegen nur kurz in `{config.tmp_dir()}` und werden danach gelöscht.")
 
+    st.subheader("4. Klassifizierung")
+    from taxdocs.classification import engine
+
+    n_pending = len(engine.pending_ids(conn, "pending"))
+    st.caption("Stuft gelesene Dokumente regelbasiert ein (Kategorie, Immobilie, Steuerjahr). Regeln, Schwellenwerte und "
+               "Immobilien findest du unter „Regeln“ und „Immobilien“.")
+    if st.button(f"Noch nicht eingestufte Dokumente einstufen ({n_pending})", type="primary",
+                 disabled=busy or n_pending == 0, key="src_cls_start"):
+        jobs.start_classification("pending")
+        st.rerun()
+
     st.subheader("Letzte Läufe")
     runs = repo.list_scan_runs(conn)
     if runs:

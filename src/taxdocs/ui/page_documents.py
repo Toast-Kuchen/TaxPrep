@@ -10,7 +10,9 @@ import streamlit as st
 
 from taxdocs import overrides
 from taxdocs import repository as repo
+from taxdocs.classification.properties import list_properties
 from taxdocs.preview import build_preview
+from taxdocs.ui import assign_editor
 from taxdocs.ui.common import fmt_amount, fmt_date, fmt_size, parse_iso_input
 
 FIELD_LABELS = {
@@ -63,7 +65,12 @@ def _detail(conn, doc_id: int) -> None:  # noqa: ANN001
                + (f" · {doc['page_count']} Seite(n)" if doc["page_count"] else ""))
     if doc["extraction_error"]:
         st.warning(doc["extraction_error"])
-    tab_prev, tab_meta, tab_text, tab_loc = st.tabs(["Vorschau", "Metadaten", "Erkannter Text", "Fundorte"])
+    tab_prev, tab_cls, tab_meta, tab_text, tab_loc = st.tabs(
+        ["Vorschau", "Einstufung", "Metadaten", "Erkannter Text", "Fundorte"])
+
+    with tab_cls:
+        if assign_editor.render(conn, doc_id, key=f"d{doc_id}"):
+            st.rerun()
 
     with tab_prev:
         page = 1
@@ -141,12 +148,32 @@ def render(conn) -> None:  # noqa: ANN001
     d_from = c[1].text_input("Dokumentdatum ab", placeholder="TT.MM.JJJJ")
     d_to = c[2].text_input("Dokumentdatum bis", placeholder="TT.MM.JJJJ")
     only_dup = c[3].checkbox("Nur Duplikate")
+    with st.expander("Weitere Filter: Steuerjahr, Kategorie, Immobilie, Prüfstatus, Zahlungsdatum"):
+        c = st.columns(4)
+        years = repo.tax_year_options(conn)
+        year = c[0].selectbox("Steuerjahr", [None, *years], format_func=lambda y: "alle" if y is None else str(y))
+        cats = repo.list_categories(conn)
+        cat = c[1].selectbox("Kategorie", [None, *[x["id"] for x in cats]],
+                             format_func=lambda i: "alle" if i is None else next(x["name"] for x in cats if x["id"] == i))
+        plist = list_properties(conn)
+        prop = c[2].selectbox("Immobilie", [None, *[x["id"] for x in plist]],
+                              format_func=lambda i: "alle" if i is None else next(x["name"] for x in plist if x["id"] == i))
+        rev_label = c[3].selectbox("Prüfstatus", ["alle", "manuell geprüft", "noch nicht geprüft"])
+        c = st.columns(4)
+        p_from = c[0].text_input("Zahlungsdatum ab", placeholder="TT.MM.JJJJ")
+        p_to = c[1].text_input("Zahlungsdatum bis", placeholder="TT.MM.JJJJ")
+        no_year = c[2].checkbox("Nur ohne Steuerjahr")
+        no_prop = c[3].checkbox("Nur mit offener Immobilie")
     flt = repo.DocumentFilter(
+        tax_year=year, category_id=cat, property_id=prop, only_without_year=no_year, only_without_property=no_prop,
+        reviewed={"alle": None, "manuell geprüft": True, "noch nicht geprüft": False}[rev_label],
+        payment_from=parse_iso_input(p_from), payment_to=parse_iso_input(p_to),
         search=search, file_type=ftype, document_kind=kind, only_duplicates=only_dup,
         status=next((k for k, v in repo.STATUS_LABELS.items() if v == status_label), ""),
         extraction_status=next((k for k, v in repo.EXTRACTION_LABELS.items() if v == ex_label), ""),
         date_from=parse_iso_input(d_from), date_to=parse_iso_input(d_to))
-    for label, raw in (("Dokumentdatum ab", d_from), ("Dokumentdatum bis", d_to)):
+    for label, raw in (("Dokumentdatum ab", d_from), ("Dokumentdatum bis", d_to), ("Zahlungsdatum ab", p_from),
+                       ("Zahlungsdatum bis", p_to)):
         if raw.strip() and not parse_iso_input(raw):
             st.warning(f"{label}: Datum nicht verständlich (erwartet TT.MM.JJJJ).")
 
@@ -167,6 +194,6 @@ def render(conn) -> None:  # noqa: ANN001
         "Fundorte": df["locations"],
     })
     st.dataframe(view)
-    doc_id = st.selectbox("Dokument-Details", [r["id"] for r in rows],
+    doc_id = st.selectbox("Dokument-Details", [r["id"] for r in rows], key="doc_detail",
                           format_func=lambda i: next(r["file_name"] for r in rows if r["id"] == i))
     _detail(conn, doc_id)

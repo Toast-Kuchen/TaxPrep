@@ -176,3 +176,52 @@ def list_scan_errors(conn: sqlite3.Connection, limit: int = 500) -> list[dict[st
     sql = ("SELECT id, scan_run_id, location, error_type, message, created_at FROM scan_errors "
            "ORDER BY id DESC LIMIT ?")
     return [dict(r) for r in conn.execute(sql, (limit,))]
+
+
+# ------------------------------------------------------------------ Kategorien und Prüfwarteschlange
+
+QUEUE_KINDS = {
+    "potential": "Potenziell relevant",
+    "abgrenzung": "Steuerliche Behandlung prüfen (Anschaffung, AfA)",
+    "open_property": "Immobilie offen",
+    "open_year": "Steuerjahr offen",
+    "no_text": "Kein Text erkannt",
+    "unclassified": "Nicht klassifiziert",
+    "not_relevant": "Vermutlich nicht relevant (Stichprobe)",
+}
+
+_QUEUE_SQL = {
+    "potential": "d.classification_status='potential'",
+    "abgrenzung": "d.review_flags LIKE '%abgrenzung%'",
+    "open_property": ("EXISTS (SELECT 1 FROM document_tax_assignments a JOIN tax_categories c ON c.id=a.category_id "
+                      "WHERE a.document_id=d.id AND c.area='vermietung' AND a.property_id IS NULL)"),
+    "open_year": ("d.classification_status IN ('relevant','potential') AND EXISTS (SELECT 1 FROM "
+                  "document_tax_assignments a WHERE a.document_id=d.id AND a.tax_year IS NULL)"),
+    "no_text": "d.review_flags LIKE '%kein_text%'",
+    "unclassified": "d.classification_status='unclassified' AND d.classified_at IS NOT NULL AND d.review_flags IS NULL",
+    "not_relevant": "d.classification_status='not_relevant'",
+}
+
+
+def list_categories(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    return [dict(r) for r in conn.execute(
+        "SELECT id, code, name, area, review_hint, always_review FROM tax_categories ORDER BY area DESC, sort_order, id")]
+
+
+def queue_counts(conn: sqlite3.Connection) -> dict[str, int]:
+    return {k: int(conn.execute(f"SELECT COUNT(*) FROM documents d WHERE d.manually_reviewed=0 AND {w}").fetchone()[0])
+            for k, w in _QUEUE_SQL.items()}
+
+
+def review_queue(conn: sqlite3.Connection, kind: str, limit: int = 200) -> list[dict[str, Any]]:
+    """Noch nicht manuell geprüfte Dokumente der gewählten Warteschlange, die ältesten zuerst."""
+    if kind not in _QUEUE_SQL:
+        return []
+    sql = ("SELECT d.id, d.file_name, d.classification_status, d.review_flags, d.document_date, d.issuer, "
+           "d.document_kind FROM documents d "
+           f"WHERE d.manually_reviewed=0 AND {_QUEUE_SQL[kind]} ORDER BY d.id LIMIT ?")
+    return [dict(r) for r in conn.execute(sql, (limit,))]
+
+
+def tax_year_options(conn: sqlite3.Connection) -> list[int]:
+    return [r[0] for r in conn.execute("SELECT year FROM tax_years ORDER BY year DESC")]

@@ -31,4 +31,10 @@ def render(conn) -> None:  # noqa: ANN001
         st.info("Noch keine Dokumente erfasst. Gehe zu „Datenquellen“, um einen Scan zu starten.")
     elif e["pending"]:
         st.info(f"{e['pending']} Dokumente sind noch nicht gelesen. Unter „Datenquellen“ die Texterkennung starten.")
+    if e["pending"] == 0 and s["documents"] and s["relevant"] + s["to_review"] + s["not_relevant"] == 0:
+        st.info("Die Dokumente sind noch nicht eingestuft. Unter „Datenquellen“ oder „Regeln“ die Klassifizierung starten.")
+    q = repo.queue_counts(conn)
+    if any(q[k] for k in ("potential", "abgrenzung", "open_property", "open_year")):
+        st.info(f"Zu prüfen: {q['potential']} potenziell relevant · {q['abgrenzung']} mit Abgrenzungsfrage · "
+                f"{q['open_property']} ohne Immobilie · {q['open_year']} ohne Steuerjahr – siehe „Manuelle Prüfung“.")
     st.caption("Alle Einstufungen sind vorläufig und dienen nur der Vorauswahl; es wird nichts ausgeschlossen.")

@@ -66,7 +66,12 @@ class DocumentFilter:
     property_id: int | None = None
     only_without_year: bool = False
     only_without_property: bool = False
+    # Mögliche Logos und Mailbilder: Bilddatei, kommt nur aus E-Mails, höchstens so groß (KB); None = Filter aus
+    mail_images_max_kb: int | None = None
+    only_inline: bool = False        # zusätzlich: im Mailtext eingebettet (Content-ID oder inline)
 
+
+IMAGE_TYPES = ("png", "jpg", "jpeg", "gif", "bmp", "webp", "tif", "tiff", "svg", "ico")
 
 EXTRACTION_LABELS = {
     "pending": "noch nicht gelesen",
@@ -113,20 +118,36 @@ def _where(f: DocumentFilter) -> tuple[list[str], list[Any]]:
     if f.only_without_property:
         where.append("EXISTS (SELECT 1 FROM document_tax_assignments a JOIN tax_categories c ON c.id=a.category_id "
                      "WHERE a.document_id=d.id AND c.area='vermietung' AND a.property_id IS NULL)")
+    if f.mail_images_max_kb is not None:
+        where.append(f"d.file_type IN ({','.join('?' * len(IMAGE_TYPES))})")
+        params += list(IMAGE_TYPES)
+        where.append("d.size_bytes <= ?")
+        params.append(int(f.mail_images_max_kb) * 1024)
+        where.append("EXISTS (SELECT 1 FROM document_locations m WHERE m.document_id=d.id "
+                     "AND m.location_type='email_attachment')")
+        where.append("NOT EXISTS (SELECT 1 FROM document_locations n WHERE n.document_id=d.id "
+                     "AND n.location_type='nas')")
+        if f.only_inline:
+            where.append("EXISTS (SELECT 1 FROM email_attachments ea WHERE ea.document_id=d.id AND ea.is_inline=1)")
     return where, params
 
 
-def list_documents(conn: sqlite3.Connection, flt: DocumentFilter | None = None, limit: int = 500) -> list[dict[str, Any]]:
+def list_documents(conn: sqlite3.Connection, flt: DocumentFilter | None = None,
+                   limit: int | None = None) -> list[dict[str, Any]]:
+    """Alle passenden Dokumente, neueste zuerst. Ohne ``limit`` gibt es keine Obergrenze."""
     flt = flt or DocumentFilter()
     where, params = _where(flt)
     having = "HAVING COUNT(l.id) > 1" if flt.only_duplicates else ""
     sql = (
         "SELECT d.id, d.file_name, d.file_type, d.size_bytes, d.classification_status, d.extraction_status, "
         "d.document_kind, d.document_date, d.payment_date, d.issuer, d.amount, d.currency, d.manually_reviewed, "
-        "COUNT(l.id) AS locations, GROUP_CONCAT(DISTINCT l.location_type) AS sources, d.first_seen_at "
+        "COUNT(l.id) AS locations, GROUP_CONCAT(DISTINCT l.location_type) AS sources, d.first_seen_at, "
+        "(SELECT MAX(ea.is_inline) FROM email_attachments ea WHERE ea.document_id=d.id) AS inline "
         f"FROM documents d LEFT JOIN document_locations l ON l.document_id=d.id WHERE {' AND '.join(where)} "
-        f"GROUP BY d.id {having} ORDER BY d.id DESC LIMIT ?")
-    return [dict(r) for r in conn.execute(sql, [*params, limit])]
+        f"GROUP BY d.id {having} ORDER BY d.id DESC")
+    if limit is not None:
+        return [dict(r) for r in conn.execute(sql + " LIMIT ?", [*params, limit])]
+    return [dict(r) for r in conn.execute(sql, params)]
 
 
 def get_document(conn: sqlite3.Connection, document_id: int) -> dict[str, Any] | None:

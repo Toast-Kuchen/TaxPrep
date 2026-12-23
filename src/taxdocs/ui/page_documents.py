@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 
@@ -12,7 +13,7 @@ from taxdocs import overrides
 from taxdocs import repository as repo
 from taxdocs.classification.properties import list_properties
 from taxdocs.preview import build_preview
-from taxdocs.ui import assign_editor
+from taxdocs.ui import assign_editor, bulk_panel
 from taxdocs.ui.common import fmt_amount, fmt_date, fmt_size, parse_iso_input
 
 FIELD_LABELS = {
@@ -135,8 +136,21 @@ def _detail(conn, doc_id: int) -> None:  # noqa: ANN001
                     st.error("Datei konnte nicht geöffnet werden.")
 
 
+def _source_label(sources: str | None, inline: object) -> str:
+    kinds = set((sources or "").split(","))
+    parts = []
+    if "nas" in kinds:
+        parts.append("NAS")
+    if "email_attachment" in kinds:
+        parts.append("E-Mail (eingebettet)" if inline == 1 else "E-Mail")
+    return " + ".join(parts)
+
+
 def render(conn) -> None:  # noqa: ANN001
     st.header("Dokumentenübersicht")
+    flash = st.session_state.pop("flash_docs", None)
+    if flash:
+        getattr(st, flash[0])(flash[1])
     c = st.columns(4)
     search = c[0].text_input("Dateiname oder Pfad enthält")
     ftype = c[1].selectbox("Dateityp", [""] + repo.file_types(conn))
@@ -164,7 +178,17 @@ def render(conn) -> None:  # noqa: ANN001
         p_to = c[1].text_input("Zahlungsdatum bis", placeholder="TT.MM.JJJJ")
         no_year = c[2].checkbox("Nur ohne Steuerjahr")
         no_prop = c[3].checkbox("Nur mit offener Immobilie")
+    with st.expander("Logos und Mailbilder aussortieren"):
+        st.caption("Zeigt Bilder (PNG, JPG, GIF …), die nur aus E-Mails stammen und nicht größer sind als angegeben. "
+                   "Gleiche Bilder sind schon zu **einem** Dokument zusammengefasst und erscheinen nur einmal. "
+                   "Liste kurz prüfen, dann unter „Sammelaktionen“ → „Anwenden auf alle … der Liste“ → "
+                   "„Als nicht relevant markieren“. Nichts wird gelöscht; die Einstufung ist jederzeit änderbar.")
+        c = st.columns([2, 1, 2])
+        only_imgs = c[0].checkbox("Nur mögliche Logos und Mailbilder zeigen", key="mail_images")
+        max_kb = int(c[1].number_input("bis KB", 1, 5000, 50, key="mail_images_kb"))
+        only_inline = c[2].checkbox("nur im Mailtext eingebettete", key="mail_inline")
     flt = repo.DocumentFilter(
+        mail_images_max_kb=max_kb if only_imgs else None, only_inline=only_inline and only_imgs,
         tax_year=year, category_id=cat, property_id=prop, only_without_year=no_year, only_without_property=no_prop,
         reviewed={"alle": None, "manuell geprüft": True, "noch nicht geprüft": False}[rev_label],
         payment_from=parse_iso_input(p_from), payment_to=parse_iso_input(p_to),
@@ -178,12 +202,14 @@ def render(conn) -> None:  # noqa: ANN001
             st.warning(f"{label}: Datum nicht verständlich (erwartet TT.MM.JJJJ).")
 
     rows = repo.list_documents(conn, flt)
-    st.caption(f"{len(rows)} Dokumente (max. 500 angezeigt)")
+    ids = [r["id"] for r in rows]
+    st.caption(f"{len(rows)} Dokumente")
     if not rows:
         return
     df = pd.DataFrame(rows)
     view = pd.DataFrame({
         "ID": df["id"], "Dateiname": df["file_name"], "Typ": df["file_type"],
+        "Quelle": [_source_label(s_, i_) for s_, i_ in zip(df["sources"], df["inline"], strict=True)],
         "Art": df["document_kind"].map(lambda k: repo.KIND_LABELS.get(k, "") if k else ""),
         "Dokumentdatum": df["document_date"].map(fmt_date), "Zahlungsdatum": df["payment_date"].map(fmt_date),
         "Aussteller": df["issuer"].fillna(""),
@@ -193,7 +219,21 @@ def render(conn) -> None:  # noqa: ANN001
         "Einstufung": df["classification_status"].map(repo.STATUS_LABELS),
         "Fundorte": df["locations"],
     })
-    st.dataframe(view)
-    doc_id = st.selectbox("Dokument-Details", [r["id"] for r in rows], key="doc_detail",
-                          format_func=lambda i: next(r["file_name"] for r in rows if r["id"] == i))
-    _detail(conn, doc_id)
+    # Die Auswahl gehört zu genau dieser Liste: ändern sich Filter oder Zeilen (oder war eine Sammelaktion), beginnt
+    # die Tabelle mit leerer Auswahl, damit keine Zeilennummer auf ein falsches Dokument zeigt.
+    sig = hashlib.md5((repr(flt) + ",".join(map(str, ids))).encode()).hexdigest()[:10]
+    table_key = f"doc_table_{int(st.session_state.get('doc_table_gen', 0))}_{sig}"
+    st.session_state["doc_table_key"] = table_key
+    st.caption("Kästchen links in der Zeile anklicken: **ein** Dokument zeigt die Details unten, **mehrere** "
+               "ermöglichen Sammelaktionen. Spaltenköpfe sortieren, mit Strg+F lässt sich in der Tabelle suchen.")
+    event = st.dataframe(view, hide_index=True, on_select="rerun", selection_mode="multi-row", key=table_key,
+                         height=460)
+    picked = [ids[i] for i in event.selection.rows if 0 <= i < len(ids)]
+
+    if len(picked) == 1:
+        _detail(conn, picked[0])
+    elif len(picked) > 1:
+        st.info(f"{len(picked)} Dokumente ausgewählt. Für die Detailansicht genau eine Zeile auswählen.")
+    with st.expander(f"Sammelaktionen ({len(picked)} ausgewählt, {len(ids)} in der Liste)", expanded=len(picked) > 1):
+        if bulk_panel.render(conn, picked, ids):
+            st.rerun()

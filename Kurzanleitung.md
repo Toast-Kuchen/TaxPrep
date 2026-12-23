@@ -22,10 +22,23 @@ verändert deine Originale nie. Alles läuft lokal, ohne KI und ohne Internet (a
 | 3 | Immobilien | Jede Immobilie mit Kurzname, Anschrift (Straße + Hausnummer) und Merkmalen anlegen | Nur damit kann eine Immobilie sicher zugeordnet werden. |
 | 4 | Datenquellen oder Regeln | „Noch nicht eingestufte Dokumente einstufen“ | **Hier erst** erfolgt die automatische Zuordnung (Kategorie, Immobilie, Steuerjahr) als Vorschlag. |
 | 5 | Manuelle Prüfung | Warteschlange abarbeiten: übernehmen, korrigieren oder „nicht relevant“ | Deine Entscheidung gilt als „manuell geprüft“ und wird nie mehr automatisch überschrieben. |
-| 6 | Dokumente | Filter nach Steuerjahr, Kategorie, Immobilie, Prüfstatus | Kontrolle; Export für den Steuerberater folgt in Phase 4 (noch nicht vorhanden). |
+| 6 | Dokumente | Filter, Zeilen anklicken, Sammelaktionen (siehe unten) | Kontrolle; Export für den Steuerberater folgt in Phase 4 (noch nicht vorhanden). |
 
 Jeder Schritt läuft im Hintergrund mit Fortschrittsanzeige und kann abgebrochen werden; ein neuer Lauf macht dort weiter,
 wo der letzte aufgehört hat.
+
+### Die Seite „Dokumente“
+
+- **Alle** Dokumente stehen in der Tabelle (keine Begrenzung). Spaltenköpfe sortieren, mit Strg+F suchst du in der
+  Tabelle; darüber filterst du nach Name, Typ, Einstufung, Datum, Jahr, Kategorie, Immobilie.
+- **Ein Dokument ansehen:** Kästchen links in der Zeile anklicken. Die Details erscheinen unter der Tabelle.
+- **Mehrere Dokumente bearbeiten:** mehrere Kästchen anklicken, dann unter der Tabelle „Sammelaktionen“. Dort kannst
+  du Vorschläge übernehmen, als nicht relevant markieren, zurücksetzen oder alle einer Kategorie mit Steuerjahr und
+  Immobilie zuordnen. Mit „alle Dokumente der Liste“ gilt die Aktion für alles, was die Filter gerade zeigen (Bestätigung
+  nötig). Der Stand vorher bleibt in der Historie, „Zurücksetzen“ macht eine Sammelaktion rückgängig.
+- **Logos und Signaturbilder aussortieren:** „Logos und Mailbilder aussortieren“ aufklappen, Häkchen setzen. Die Liste
+  zeigt nur kleine Bilder, die ausschließlich aus E-Mails stammen (Größe einstellbar). Kurz prüfen, dann
+  „alle Dokumente der Liste“ → „Als nicht relevant markieren“. Nichts wird gelöscht.
 
 ## 3. Wann erfolgt die automatische Zuordnung?
 

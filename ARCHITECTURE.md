@@ -33,6 +33,10 @@ Streamlit-UI (src/taxdocs/ui/app.py + page_*.py, nur 127.0.0.1)
 Start: `Start_Steuerdokumente.bat` → portable Python in `runtime/` (vorgefertigt im Release-Paket oder per
 `scripts/bootstrap.ps1` beim ersten Start) → `streamlit run`.
 
+Dokumentenseite: Die Tabelle ist ein `st.dataframe` mit Zeilenauswahl; Details und Sammelaktionen (`ui/bulk_panel.py`,
+`classification/manual.bulk_*`) beziehen sich auf die gewählten Zeilen oder die ganze gefilterte Liste. Die Auswahl gilt nur
+für genau diese Liste (Schlüssel enthält Filter und Zeilen) und wird nach jeder Sammelaktion geleert.
+
 Modulprüfung: `taxdocs.diagnostics` prüft per `importlib`, ob alle in `requirements.txt` geforderten Pakete (u. a. PyMuPDF,
 python-docx, openpyxl) vorhanden sind. Die Startdatei ruft sie bei jedem Start auf und installiert fehlende Pakete nach
 (`pip install -r requirements.txt`); die Oberfläche zeigt Fehlendes als Meldung und sperrt das Lesen, damit keine

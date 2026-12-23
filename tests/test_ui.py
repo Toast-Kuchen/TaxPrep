@@ -36,6 +36,14 @@ def _click(app, label):
     _no_exception(app)
 
 
+def _select_rows(app, *positions):
+    """Wählt Zeilen der Dokumententabelle wie ein Klick auf das Kästchen links (Zeilennummern ab 0)."""
+    key = app.session_state["doc_table_key"]
+    app.session_state[key] = {"selection": {"rows": list(positions), "columns": [], "cells": []}}
+    app.run()
+    _no_exception(app)
+
+
 def _no_exception(at):
     assert not at.exception, [e.value for e in at.exception]
 
@@ -113,7 +121,11 @@ def test_extraction_filters_detail_and_manual_correction(app, tmp_path):
     app.text_input[1].set_value("").run()
 
     # Manuelle Korrektur im Detail
-    doc_id = int(app.selectbox(key="doc_detail").value)
+    assert not any(sb.key == "doc_detail" for sb in app.selectbox)      # kein eigenes Auswahlfeld mehr
+    assert not any(sub.value == "Dokument-Details" for sub in app.selectbox)
+    _select_rows(app, 0)
+    doc_id = int(app.dataframe[0].value.iloc[0]["ID"])
+    assert any(h.value.startswith("23-12-01 Muster") for h in app.subheader)     # Details erscheinen unter der Tabelle
     app.text_input(key=f"meta_{doc_id}_payment_date").set_value("15.04.2024")
     next(b for b in app.button if b.label == "Korrekturen speichern").click().run()
     _no_exception(app)
@@ -229,7 +241,8 @@ def test_documents_page_einstufung_tab_manual_save(app, tmp_path):
     _click(app, "Noch nicht eingestufte Dokumente einstufen (1)")
     app.sidebar.radio[0].set_value("Dokumente").run()
     _no_exception(app)
-    doc_id = int(app.selectbox(key="doc_detail").value)
+    _select_rows(app, 0)
+    doc_id = int(app.dataframe[0].value.iloc[0]["ID"])
     app.text_input(key=f"year_d{doc_id}_0").set_value("2022")
     app.text_area(key=f"comment_d{doc_id}").set_value("Original beim Steuerordner")
     next(b for b in app.button if b.label == "Speichern" and b.proto.form_id.startswith("assign_form")).click().run()

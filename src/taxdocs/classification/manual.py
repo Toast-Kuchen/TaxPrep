@@ -63,7 +63,8 @@ def _state(conn: sqlite3.Connection, document_id: int) -> dict:
 
 
 def save_manual(conn: sqlite3.Connection, document_id: int, status: str, rows: list[dict],
-                comment: str | None = None, reason: str = "Manuell geprüft") -> None:
+                comment: str | None = None, reason: str = "Manuell geprüft", commit: bool = True) -> None:
+    """Speichert eine manuelle Einstufung. ``commit=False`` nur für Sammelaktionen, die selbst einmal abschließen."""
     if status not in STATUSES:
         raise ManualError("Unbekannte Einstufung")
     categories = _categories(conn)
@@ -94,7 +95,8 @@ def save_manual(conn: sqlite3.Connection, document_id: int, status: str, rows: l
          json.dumps({"sig": [status, first, None, [r["tax_year"] for r in clean], flags], "before": before,
                      "rows": [{"category": categories[r["category_id"]]["code"], "year": r["tax_year"],
                                "property_id": r["property_id"]} for r in clean]}, ensure_ascii=False)))
-    conn.commit()
+    if commit:
+        conn.commit()
 
 
 def set_comment(conn: sqlite3.Connection, document_id: int, comment: str) -> None:
@@ -108,15 +110,17 @@ def _current_rows(conn: sqlite3.Connection, document_id: int) -> list[dict]:
              "note": a["note"]} for a in get_assignments(conn, document_id) if a["category_id"]]
 
 
-def accept_suggestion(conn: sqlite3.Connection, document_id: int) -> None:
+def accept_suggestion(conn: sqlite3.Connection, document_id: int, commit: bool = True) -> None:
     rows = _current_rows(conn, document_id)
     if not rows:
         raise ManualError("Für dieses Dokument gibt es keinen Vorschlag zum Übernehmen")
-    save_manual(conn, document_id, "relevant", rows, reason="Vorschlag übernommen und als relevant bestätigt")
+    save_manual(conn, document_id, "relevant", rows, reason="Vorschlag übernommen und als relevant bestätigt",
+                commit=commit)
 
 
-def mark_not_relevant(conn: sqlite3.Connection, document_id: int, reason: str = "Manuell als nicht relevant markiert") -> None:
-    save_manual(conn, document_id, "not_relevant", [], reason=reason)
+def mark_not_relevant(conn: sqlite3.Connection, document_id: int, reason: str = "Manuell als nicht relevant markiert",
+                      commit: bool = True) -> None:
+    save_manual(conn, document_id, "not_relevant", [], reason=reason, commit=commit)
 
 
 def reset_to_auto(conn: sqlite3.Connection, document_id: int) -> str | None:
@@ -136,55 +140,97 @@ def reset_to_auto(conn: sqlite3.Connection, document_id: int) -> str | None:
 # ------------------------------------------------------------------ mehrere Dokumente
 
 
-def bulk_accept(conn: sqlite3.Connection, ids: list[int]) -> tuple[int, int]:
+def _bulk(conn: sqlite3.Connection, ids: list[int], one) -> tuple[int, int]:  # noqa: ANN001
+    """Führt ``one(document_id)`` für alle Dokumente in **einer** Transaktion aus (bei Tausenden Dokumenten sonst sehr
+    langsam). ``ManualError`` überspringt das Dokument; ein anderer Fehler macht alles rückgängig."""
     ok = skipped = 0
-    for i in ids:
-        try:
-            accept_suggestion(conn, i)
-            ok += 1
-        except ManualError:
-            skipped += 1
+    try:
+        for i in ids:
+            try:
+                one(i)
+                ok += 1
+            except ManualError:
+                skipped += 1
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        raise
     return ok, skipped
 
 
+def bulk_accept(conn: sqlite3.Connection, ids: list[int]) -> tuple[int, int]:
+    return _bulk(conn, ids, lambda i: accept_suggestion(conn, i, commit=False))
+
+
 def bulk_mark_not_relevant(conn: sqlite3.Connection, ids: list[int]) -> int:
+    ok, _ = _bulk(conn, ids, lambda i: mark_not_relevant(conn, i, commit=False))
+    return ok
+
+
+def bulk_reset_to_auto(conn: sqlite3.Connection, ids: list[int]) -> int:
+    """Macht manuelle Einstufungen rückgängig; die Dokumente werden automatisch neu eingestuft."""
     for i in ids:
-        mark_not_relevant(conn, i)
+        reset_to_auto(conn, i)
     return len(ids)
+
+
+def bulk_assign(conn: sqlite3.Connection, ids: list[int], status: str, category_id: int | None,
+                tax_year: int | str | None = None, property_id: int | None = None,
+                mode: str = "replace") -> tuple[int, int]:
+    """Ordnet alle Dokumente einer Kategorie (mit Steuerjahr und ggf. Immobilie) zu.
+
+    ``mode='replace'`` ersetzt die bisherigen Zuordnungen, ``'add'`` ergänzt sie. Der Stand vorher bleibt in der
+    Historie. Rückgabe: (zugeordnet, übersprungen)."""
+    if status not in ("relevant", "potential"):
+        raise ManualError("Zuordnen ist nur als „relevant“ oder „potenziell relevant“ möglich")
+    if mode not in ("replace", "add"):
+        raise ManualError("Unbekannter Modus")
+    categories = _categories(conn)
+    if category_id not in categories:
+        raise ManualError("Bitte eine Kategorie wählen")
+    if property_id is not None and categories[category_id]["area"] != "vermietung":
+        raise ManualError("Eine Immobilie kann nur bei Vermietungs-Kategorien gesetzt werden")
+    year = tax_year if tax_year not in ("", None) else None
+    new_row = _validate_rows([{"category_id": category_id, "tax_year": year, "property_id": property_id}],
+                             categories)[0]
+    reason = f"Sammelaktion: {categories[category_id]['name']}" + (f" {new_row['tax_year']}" if new_row["tax_year"] else "")
+
+    def one(i: int) -> None:
+        rows = [new_row] if mode == "replace" else [*_current_rows(conn, i), new_row]
+        save_manual(conn, i, status, rows, reason=reason, commit=False)
+
+    return _bulk(conn, ids, one)
 
 
 def bulk_set_property(conn: sqlite3.Connection, ids: list[int], property_id: int) -> tuple[int, int]:
     """Setzt die Immobilie bei allen Vermietungs-Zuordnungen; Dokumente ohne solche Zeilen werden übersprungen."""
     cats = _categories(conn)
-    ok = skipped = 0
-    for i in ids:
+
+    def one(i: int) -> None:
         rows = _current_rows(conn, i)
         if not any(cats[r["category_id"]]["area"] == "vermietung" for r in rows):
-            skipped += 1
-            continue
+            raise ManualError("keine Vermietungs-Kategorie")
         for r in rows:
             if cats[r["category_id"]]["area"] == "vermietung":
                 r["property_id"] = property_id
         status = conn.execute("SELECT classification_status FROM documents WHERE id=?", (i,)).fetchone()[0]
         save_manual(conn, i, status if status in ("relevant", "potential") else "potential", rows,
-                    reason="Immobilie manuell zugeordnet")
-        ok += 1
-    return ok, skipped
+                    reason="Immobilie manuell zugeordnet", commit=False)
+
+    return _bulk(conn, ids, one)
 
 
 def bulk_set_year(conn: sqlite3.Connection, ids: list[int], year: int) -> tuple[int, int]:
-    ok = skipped = 0
-    for i in ids:
+    def one(i: int) -> None:
         rows = _current_rows(conn, i)
         if not rows:
-            skipped += 1
-            continue
+            raise ManualError("keine Zuordnung")
         merged = {(r["category_id"], r["property_id"]): {**r, "tax_year": year} for r in rows}
         status = conn.execute("SELECT classification_status FROM documents WHERE id=?", (i,)).fetchone()[0]
         save_manual(conn, i, status if status in ("relevant", "potential") else "potential", list(merged.values()),
-                    reason=f"Steuerjahr manuell auf {year} gesetzt")
-        ok += 1
-    return ok, skipped
+                    reason=f"Steuerjahr manuell auf {year} gesetzt", commit=False)
+
+    return _bulk(conn, ids, one)
 
 
 # ------------------------------------------------------------------ Historie

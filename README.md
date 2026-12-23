@@ -16,12 +16,27 @@ verschoben oder gelöscht.
 ### Variante A: fertiges Paket (empfohlen, danach vollständig offline)
 
 1. Im GitHub-Repository: **Actions → „Portable Windows-Paket bauen“ → Run workflow**. Nach wenigen Minuten steht
-   unter dem Lauf das Artefakt **LocalTaxDocumentManager** (ZIP) bereit. Es bleibt nur 1 Tag erhalten.
-   Alternativ einen Tag wie `v0.1.0` pushen, dann liegt das ZIP unter **Releases**.
+   unter dem Lauf die Datei **LocalTaxDocumentManager.zip** zum Herunterladen bereit (direkt als ZIP, nicht mehr
+   doppelt verpackt). Sie bleibt nur 1 Tag erhalten. Weiter oben auf der Seite des Laufs („Summary“) stehen Größe
+   und **SHA-256-Prüfsumme**. Alternativ einen Tag wie `v0.1.0` pushen, dann liegt das ZIP unter **Releases**.
 2. ZIP entpacken (z. B. nach `C:\Steuerdokumente`) und `Start_Steuerdokumente.bat` doppelklicken.
    Der Browser öffnet die Anwendung unter `http://127.0.0.1:8501`.
 
 Das Paket enthält Python, alle Bibliotheken und Tesseract-OCR mit deutschem Sprachpaket.
+
+**Wenn Chrome den Download blockiert oder als gefährlich meldet:** Das Paket ist nicht digital signiert und bei jedem
+Bau eine neue, Chrome unbekannte Datei mit vielen Programmdateien (`python.exe`, `tesseract.exe`, Bibliotheken). Chrome
+bewertet solche Downloads nach Ruf und kann sie deshalb sperren, auch ohne dass Schadsoftware enthalten ist. Vor dem
+Behalten prüfen:
+
+1. In PowerShell im Download-Ordner `Get-FileHash .\LocalTaxDocumentManager.zip -Algorithm SHA256` ausführen und mit der
+   Prüfsumme in der Zusammenfassung des Laufs (Actions) vergleichen. Stimmt sie überein, ist es genau die Datei, die
+   GitHub gebaut hat. Das sagt nichts darüber, was die eingebundenen Bibliotheken enthalten.
+2. Optional die Datei oder die Prüfsumme bei VirusTotal nachschlagen (Einzelmeldungen einer Engine bei Programmdateien
+   ohne Signatur sind häufig Fehlalarme; viele Treffer wären ein Grund, nichts zu starten).
+3. Erst dann in Chrome unter Downloads (`Strg+J`) über die drei Punkte **„Trotzdem behalten“** wählen.
+
+Ohne Programmdateien im Download geht **Variante B** (Code → Download ZIP); dort fehlt allerdings Tesseract (OCR).
 
 ### Variante B: direkt aus dem Repository
 

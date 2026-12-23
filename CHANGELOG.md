@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.4 (Dokumentenseite: Klick in die Zeile zeigt das Dokument)
+
+- **Klick irgendwo in eine Zeile** der Tabelle zeigt das Dokument sofort darunter mit allen Details; die Zeile ist gelb
+  hinterlegt. Ein Häkchen ist dafür nicht mehr nötig.
+- **Die Kästchen ganz links gelten nur noch für Sammelaktionen.** Angehakte Zeilen öffnen „Sammelaktionen“ direkt unter
+  der Tabelle (Anzahl der Häkchen steht in der Überschrift); Häkchen und Klick sind voneinander unabhängig, die
+  Detailansicht bleibt beim Anhaken stehen. Die Hinweismeldung „Für die Detailansicht genau eine Zeile auswählen“ entfällt.
+- Technik: `st.dataframe` mit `selection_mode=["multi-row", "single-cell"]`. Das braucht **Streamlit 1.49 oder neuer**:
+  `requirements.txt` fordert jetzt `streamlit>=1.49`, und die Modulprüfung beim Start (`taxdocs.diagnostics`) meldet
+  eine ältere Version wie ein fehlendes Modul, sodass `Start_Steuerdokumente.bat` sie aktualisiert (Internet nötig).
+
 ## 0.3.3 (Logos und Mailbilder automatisch erkennen)
 
 - **Erkennung:** Ein Bild gilt als Logo oder Mailbild, wenn es **nur aus E-Mails** stammt (nie auf dem NAS gefunden)

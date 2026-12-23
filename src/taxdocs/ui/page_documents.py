@@ -136,6 +136,33 @@ def _detail(conn, doc_id: int) -> None:  # noqa: ANN001
                     st.error("Datei konnte nicht geöffnet werden.")
 
 
+def _clicked_row(state, count: int) -> int | None:  # noqa: ANN001
+    """Zeilennummer der angeklickten Zelle. ``state`` ist das Ergebnis von ``st.dataframe`` oder der gespeicherte Zustand
+    des vorigen Laufs; Streamlit liefert ``cells`` als Liste von [Zeile, Spalte]."""
+    try:
+        cells = state["selection"]["cells"]
+    except (KeyError, TypeError):
+        return None
+    for cell in cells or []:
+        try:
+            row = int(cell[0])
+        except (TypeError, ValueError, IndexError, KeyError):
+            continue
+        if 0 <= row < count:
+            return row
+    return None
+
+
+def _highlight(view: pd.DataFrame, row: int | None):  # noqa: ANN202
+    """Die angeklickte Zeile farbig hinterlegen (nur diese Zeile wird formatiert, deshalb auch bei 5000 Zeilen schnell)."""
+    if row is None:
+        return view
+    try:
+        return view.style.set_properties(subset=pd.IndexSlice[[row], :], **{"background-color": "#fff3c4"})
+    except ImportError:             # Styler braucht jinja2; ohne bleibt es bei der Zellmarkierung
+        return view
+
+
 def _source_label(sources: str | None, inline: object) -> str:
     kinds = set((sources or "").split(","))
     parts = []
@@ -225,16 +252,19 @@ def render(conn) -> None:  # noqa: ANN001
     sig = hashlib.md5((repr(flt) + ",".join(map(str, ids))).encode()).hexdigest()[:10]
     table_key = f"doc_table_{int(st.session_state.get('doc_table_gen', 0))}_{sig}"
     st.session_state["doc_table_key"] = table_key
-    st.caption("Kästchen links in der Zeile anklicken: **ein** Dokument zeigt die Details unten, **mehrere** "
-               "ermöglichen Sammelaktionen. Spaltenköpfe sortieren, mit Strg+F lässt sich in der Tabelle suchen.")
-    event = st.dataframe(view, hide_index=True, on_select="rerun", selection_mode="multi-row", key=table_key,
-                         height=460)
-    picked = [ids[i] for i in event.selection.rows if 0 <= i < len(ids)]
+    st.caption("In eine Zeile klicken: das Dokument erscheint unten mit allen Details. Die Kästchen ganz links sind nur "
+               "für Sammelaktionen (mehrere Dokumente auf einmal einstufen). Spaltenköpfe sortieren, mit Strg+F lässt "
+               "sich in der Tabelle suchen.")
+    event = st.dataframe(_highlight(view, _clicked_row(st.session_state.get(table_key), len(ids))),
+                         hide_index=True, on_select="rerun", selection_mode=["multi-row", "single-cell"],
+                         key=table_key, height=460)
+    picked = [ids[i] for i in event.selection.rows if 0 <= i < len(ids)]     # Kästchen: nur für Sammelaktionen
+    pos = _clicked_row(event, len(ids))                            # Klick in die Zeile: Detailansicht
 
-    if len(picked) == 1:
-        _detail(conn, picked[0])
-    elif len(picked) > 1:
-        st.info(f"{len(picked)} Dokumente ausgewählt. Für die Detailansicht genau eine Zeile auswählen.")
-    with st.expander(f"Sammelaktionen ({len(picked)} ausgewählt, {len(ids)} in der Liste)", expanded=len(picked) > 1):
+    with st.expander(f"Sammelaktionen ({len(picked)} angehakt, {len(ids)} in der Liste)", expanded=bool(picked)):
         if bulk_panel.render(conn, picked, ids):
             st.rerun()
+    if pos is None:
+        st.info("Klicke in eine Zeile der Tabelle, um das Dokument hier zu sehen.")
+    else:
+        _detail(conn, ids[pos])

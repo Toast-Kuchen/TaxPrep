@@ -31,8 +31,9 @@ wo der letzte aufgehört hat.
 
 - **Alle** Dokumente stehen in der Tabelle (keine Begrenzung). Spaltenköpfe sortieren, mit Strg+F suchst du in der
   Tabelle; darüber filterst du nach Name, Typ, Einstufung, Datum, Jahr, Kategorie, Immobilie.
-- **Ein Dokument ansehen:** Kästchen links in der Zeile anklicken. Die Details erscheinen unter der Tabelle.
-- **Mehrere Dokumente bearbeiten:** mehrere Kästchen anklicken, dann unter der Tabelle „Sammelaktionen“. Dort kannst
+- **Ein Dokument ansehen:** irgendwo in die Zeile klicken (kein Häkchen nötig). Die Zeile wird gelb hinterlegt, die
+  Details erscheinen unter der Tabelle.
+- **Mehrere Dokumente bearbeiten:** die Kästchen ganz links anhaken (nur dafür sind sie da), dann unter der Tabelle „Sammelaktionen“. Dort kannst
   du Vorschläge übernehmen, als nicht relevant markieren, zurücksetzen oder alle einer Kategorie mit Steuerjahr und
   Immobilie zuordnen. Mit „alle Dokumente der Liste“ gilt die Aktion für alles, was die Filter gerade zeigen (Bestätigung
   nötig). Der Stand vorher bleibt in der Historie, „Zurücksetzen“ macht eine Sammelaktion rückgängig.

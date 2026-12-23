@@ -23,6 +23,21 @@ REQUIRED: list[tuple[str, str, str]] = [
 ]
 
 
+# Mindestversionen (Streamlit 1.49 kann Zellklick und Zeilenkästchen in einer Tabelle, die Dokumentenseite braucht beides)
+MIN_VERSIONS: dict[str, tuple[int, ...]] = {"streamlit": (1, 49)}
+
+
+def _too_old(package: str, version: str | None) -> bool:
+    need = MIN_VERSIONS.get(package)
+    if need is None or version is None:
+        return False
+    parts: list[int] = []
+    for piece in version.split(".")[: len(need)]:
+        digits = "".join(ch for ch in piece if ch.isdigit())
+        parts.append(int(digits) if digits else 0)
+    return tuple(parts) < need
+
+
 def _version(package: str) -> str | None:
     try:
         return importlib.metadata.version(package)
@@ -42,8 +57,12 @@ def check_modules(deep: bool = False) -> list[dict[str, Any]]:
                 ok, error = False, "nicht installiert"
         except Exception as exc:  # noqa: BLE001 - jede Importstörung zählt als „fehlt“
             ok, error = False, f"{type(exc).__name__}: {str(exc)[:120]}"
+        version = _version(package) if ok else None
+        if ok and _too_old(package, version):
+            need = ".".join(map(str, MIN_VERSIONS[package]))
+            ok, error = False, f"Version {version} ist zu alt (mindestens {need})"
         out.append({"module": module, "package": package, "purpose": purpose, "ok": ok, "error": error,
-                    "version": _version(package) if ok else None})
+                    "version": version})
     return out
 
 

@@ -48,3 +48,22 @@ def test_broken_install_is_found_by_deep_check(monkeypatch):
 
 def test_ok_exit_code_zero():
     assert diagnostics.main(["--quiet"]) == 0
+
+
+def test_too_old_streamlit_is_reported_like_a_missing_module(monkeypatch):
+    real = diagnostics._version
+    monkeypatch.setattr(diagnostics, "_version", lambda pkg: "1.48.1" if pkg == "streamlit" else real(pkg))
+    old = diagnostics.missing()
+    assert [m["package"] for m in old] == ["streamlit"] and "zu alt" in old[0]["error"] and "1.49" in old[0]["error"]
+    assert diagnostics.main(["--quiet"]) == 1                  # die Startdatei installiert daraufhin aus requirements.txt
+    monkeypatch.setattr(diagnostics, "_version", lambda pkg: "1.49.0" if pkg == "streamlit" else real(pkg))
+    assert diagnostics.missing() == []
+    monkeypatch.setattr(diagnostics, "_version", lambda pkg: "1.100.2.dev0" if pkg == "streamlit" else real(pkg))
+    assert diagnostics.missing() == []                         # zweistellige und Entwicklungsversionen
+
+
+def test_requirements_demand_the_streamlit_version_the_documents_page_needs():
+    from pathlib import Path
+
+    text = (Path(__file__).resolve().parents[1] / "requirements.txt").read_text(encoding="utf-8")
+    assert "streamlit>=1.49" in text

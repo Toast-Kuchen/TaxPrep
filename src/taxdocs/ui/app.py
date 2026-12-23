@@ -49,7 +49,7 @@ if st.sidebar.button("Anwendung beenden"):
 missing_modules = diagnostics.missing(deep=True)
 if missing_modules:
     names = ", ".join(f"{m['package']} ({m['purpose']})" for m in missing_modules)
-    st.error(f"In der Laufzeitumgebung fehlen Python-Module: {names}. Ohne sie können Dokumente nicht gelesen werden. "
+    st.error(f"In der Laufzeitumgebung fehlen oder veralten Python-Module: {names}. Ohne sie läuft das Programm nur eingeschränkt. "
              "Bitte das Programm beenden und „Start_Steuerdokumente.bat“ erneut starten; fehlende Module werden dabei "
-             "automatisch nachinstalliert (Internet nötig). Hilft das nicht: Ordner „runtime“ löschen und neu starten.")
+             "automatisch nachinstalliert bzw. aktualisiert (Internet nötig). Hilft das nicht: Ordner „runtime“ löschen und neu starten.")
 PAGES[page].render(conn)

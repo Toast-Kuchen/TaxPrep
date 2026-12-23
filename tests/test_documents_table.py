@@ -4,6 +4,7 @@ import hashlib
 from email.message import EmailMessage
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 pytest.importorskip("streamlit")
@@ -47,12 +48,26 @@ def _open_documents(app):
     _no_exception(app)
 
 
-def _select_rows(app, *positions):
-    """Wählt Zeilen der Tabelle wie ein Klick auf das Kästchen links (Zeilennummern ab 0)."""
+def _select(app, rows=(), cell=None):
+    """Setzt die Auswahl der Tabelle wie im Browser: ``rows`` = Kästchen links (nur für Sammelaktionen),
+    ``cell`` = Zeile, in die geklickt wurde (zeigt die Details). Zeilennummern ab 0."""
     key = app.session_state["doc_table_key"]
-    app.session_state[key] = {"selection": {"rows": list(positions), "columns": [], "cells": []}}
+    cells = [[cell, "Dateiname"]] if cell is not None else []
+    app.session_state[key] = {"selection": {"rows": list(rows), "columns": [], "cells": cells}}
     app.run()
     _no_exception(app)
+
+
+def _select_rows(app, *positions):
+    _select(app, rows=positions)
+
+
+def _click_row(app, position, rows=()):
+    _select(app, rows=rows, cell=position)
+
+
+def _bulk_label(app):
+    return next(e.label for e in app.expander if e.label.startswith("Sammelaktionen"))
 
 
 def _button(app, label):
@@ -214,12 +229,26 @@ def test_table_shows_all_documents_and_a_row_click_opens_details_below(app):
     assert not any(sb.label == "Dokument-Details" for sb in app.selectbox)          # kein Auswahlfeld mehr
     assert not app.subheader                                                       # ohne Auswahl keine Details
 
-    _select_rows(app, 3)
+    assert any("Klicke in eine Zeile" in i.value for i in app.info)
+    assert _bulk_label(app) == "Sammelaktionen (0 angehakt, 520 in der Liste)"
+
+    _click_row(app, 3)                                                             # Klick irgendwo in die Zeile genügt
     assert [s.value for s in app.subheader] == ["beleg_0516.pdf"]                   # Zeile 3 = viertneuestes Dokument
-    _select_rows(app, 0, 1)
+    assert not any("Klicke in eine Zeile" in i.value for i in app.info)
+    assert _bulk_label(app) == "Sammelaktionen (0 angehakt, 520 in der Liste)"      # ohne Kästchen keine Sammelaktion
+    assert not next(e for e in app.expander if e.label.startswith("Sammelaktionen")).proto.expanded
+
+    _click_row(app, 3, rows=(0, 1))                                                # Kästchen und Klick sind unabhängig
+    assert [s.value for s in app.subheader] == ["beleg_0516.pdf"]
+    assert _bulk_label(app) == "Sammelaktionen (2 angehakt, 520 in der Liste)"
+    assert next(e for e in app.expander if e.label.startswith("Sammelaktionen")).proto.expanded
+
+    _select_rows(app, 0, 1)                                                        # nur Kästchen: keine Detailansicht
     assert not app.subheader
-    assert any("2 Dokumente ausgewählt" in i.value for i in app.info)
-    _select_rows(app)
+    assert _bulk_label(app) == "Sammelaktionen (2 angehakt, 520 in der Liste)"
+    _select_rows(app, 5)                                                           # auch ein einzelnes Kästchen ist Sammelaktion
+    assert not app.subheader and _bulk_label(app).startswith("Sammelaktionen (1 angehakt")
+    _select(app)
     assert not app.subheader
 
 
@@ -228,7 +257,7 @@ def test_selection_resets_when_the_filter_changes(app):
     _seed(conn, 30)
     conn.close()
     _open_documents(app)
-    _select_rows(app, 2)
+    _click_row(app, 2)
     assert app.subheader
     app.text_input[0].set_value("beleg_0001").run()                 # Suchfilter → andere Liste
     _no_exception(app)
@@ -259,7 +288,7 @@ def test_bulk_assign_selected_rows_via_form(app, tmp_path):
     assert conn.execute("SELECT classification_status, manually_reviewed FROM documents WHERE id=?",
                         (ids[0],)).fetchone()[:] == ("unclassified", 0)         # nicht ausgewählt
     conn.close()
-    assert not app.subheader and not any("ausgewählt" in i.value for i in app.info)  # Auswahl ist zurückgesetzt
+    assert not app.subheader and _bulk_label(app).startswith("Sammelaktionen (0 angehakt")  # Auswahl ist zurückgesetzt
 
 
 def test_confirmation_is_required_for_all_in_list_and_for_large_selections(app):
@@ -355,3 +384,23 @@ def test_originals_unchanged_by_bulk_actions(app, tmp_path):
     _no_exception(app)
     assert any("3 Dokumente zugeordnet" in s.value for s in app.success)
     assert {f: (_sha(f), f.stat().st_mtime_ns) for f in files} == before
+
+
+def test_clicked_row_is_read_from_the_cell_selection_and_highlighted():
+    from taxdocs.ui.page_documents import _clicked_row, _highlight
+
+    sel = {"selection": {"rows": [4], "columns": [], "cells": [[2, "ID"]]}}
+    assert _clicked_row(sel, 5) == 2
+    assert _clicked_row({"selection": {"rows": [4], "columns": [], "cells": []}}, 5) is None     # Kästchen allein: keine Zeile
+    assert _clicked_row(sel, 2) is None                                                          # Liste inzwischen kürzer
+    assert _clicked_row({"selection": {"cells": [[-1, "ID"]]}}, 5) is None
+    assert _clicked_row({"selection": {"cells": [["x", "ID"], [3, "ID"]]}}, 5) == 3             # Unbrauchbares wird übergangen
+    for junk in (None, {}, {"selection": None}, "kaputt"):
+        assert _clicked_row(junk, 5) is None
+
+    view = pd.DataFrame({"ID": range(6), "Dateiname": list("abcdef")})
+    assert _highlight(view, None) is view
+    styler = _highlight(view, 4)
+    styler._compute()
+    assert {row for row, _col in styler.ctx} == {4}                       # nur die angeklickte Zeile ist formatiert
+    assert styler.data is view or styler.data.equals(view)

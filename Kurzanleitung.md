@@ -30,7 +30,10 @@ wo der letzte aufgehört hat.
 ### Die Seite „Dokumente“
 
 - **Alle** Dokumente stehen in der Tabelle (keine Begrenzung). Spaltenköpfe sortieren, mit Strg+F suchst du in der
-  Tabelle; darüber filterst du nach Name, Typ, Einstufung, Datum, Jahr, Kategorie, Immobilie.
+  Tabelle; darüber filterst du nach Name, Quelle, Typ, Einstufung, Datum, Jahr, Kategorie, Immobilie.
+- **Quelle (NAS oder Mailbox):** Der Filter „Quelle“ trennt Dokumente aus dem NAS-Ordner von E-Mail-Anhängen. Liegt
+  dieselbe Datei an beiden Orten, ist es **ein** Dokument mit zwei Fundorten: „NAS“ und „E-Mail“ zeigen alles, was dort
+  (auch) liegt, „nur NAS“, „nur E-Mail“ und „in beiden“ trennen scharf. Die Spalte „Quelle“ zeigt es je Zeile.
 - **Ein Dokument ansehen:** irgendwo in die Zeile klicken (kein Häkchen nötig). Die Zeile wird gelb hinterlegt, die
   Details erscheinen unter der Tabelle.
 - **Mehrere Dokumente bearbeiten:** die Kästchen ganz links anhaken (nur dafür sind sie da), dann unter der Tabelle „Sammelaktionen“. Dort kannst

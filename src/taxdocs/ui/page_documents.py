@@ -178,12 +178,13 @@ def render(conn) -> None:  # noqa: ANN001
     flash = st.session_state.pop("flash_docs", None)
     if flash:
         getattr(st, flash[0])(flash[1])
-    c = st.columns(4)
+    c = st.columns(5)
     search = c[0].text_input("Dateiname oder Pfad enthält")
-    ftype = c[1].selectbox("Dateityp", [""] + repo.file_types(conn))
+    source = c[1].selectbox("Quelle", list(repo.SOURCE_LABELS), format_func=repo.SOURCE_LABELS.get, key="doc_source")
+    ftype = c[2].selectbox("Dateityp", [""] + repo.file_types(conn))
     kinds = repo.document_kinds(conn)
-    kind = c[2].selectbox("Dokumentart", [""] + kinds, format_func=lambda k: repo.KIND_LABELS.get(k, k) if k else "alle")
-    status_label = c[3].selectbox("Einstufung", [""] + list(repo.STATUS_LABELS.values()))
+    kind = c[3].selectbox("Dokumentart", [""] + kinds, format_func=lambda k: repo.KIND_LABELS.get(k, k) if k else "alle")
+    status_label = c[4].selectbox("Einstufung", [""] + list(repo.STATUS_LABELS.values()))
     c = st.columns(4)
     ex_label = c[0].selectbox("Lesestatus", [""] + list(repo.EXTRACTION_LABELS.values()))
     d_from = c[1].text_input("Dokumentdatum ab", placeholder="TT.MM.JJJJ")
@@ -220,7 +221,7 @@ def render(conn) -> None:  # noqa: ANN001
         tax_year=year, category_id=cat, property_id=prop, only_without_year=no_year, only_without_property=no_prop,
         reviewed={"alle": None, "manuell geprüft": True, "noch nicht geprüft": False}[rev_label],
         payment_from=parse_iso_input(p_from), payment_to=parse_iso_input(p_to),
-        search=search, file_type=ftype, document_kind=kind, only_duplicates=only_dup,
+        search=search, source=source, file_type=ftype, document_kind=kind, only_duplicates=only_dup,
         status=next((k for k, v in repo.STATUS_LABELS.items() if v == status_label), ""),
         extraction_status=next((k for k, v in repo.EXTRACTION_LABELS.items() if v == ex_label), ""),
         date_from=parse_iso_input(d_from), date_to=parse_iso_input(d_to))
@@ -232,6 +233,9 @@ def render(conn) -> None:  # noqa: ANN001
     rows = repo.list_documents(conn, flt)
     ids = [r["id"] for r in rows]
     st.caption(f"{len(rows)} Dokumente")
+    counts = repo.source_counts(conn)
+    st.caption(f"Im gesamten Bestand: {counts['only_nas']} nur im NAS, {counts['only_email']} nur als E-Mail-Anhang, "
+               f"{counts['both']} an beiden Orten. Die Spalte „Quelle“ zeigt es je Dokument.")
     if not rows:
         return
     df = pd.DataFrame(rows)

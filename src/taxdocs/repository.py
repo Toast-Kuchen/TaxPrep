@@ -80,6 +80,7 @@ EXTRACTION_LABELS = {
     "ocr_unavailable": "OCR nicht verfügbar",
     "unsupported": "Dateityp nicht unterstützt",
     "failed": "Fehler",
+    "skipped": "übersprungen (Logo/Mailbild)",
 }
 
 KIND_LABELS = {

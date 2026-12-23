@@ -19,7 +19,7 @@ def result_text(job: Job) -> str:
     if kind == "extract":
         return (f"Fertig: {r['done']} von {r['total']} Dokumenten gelesen · Text erkannt {r['ok']} · "
                 f"ohne Text {r['empty']} · nicht unterstützt {r['unsupported']} · OCR fehlte {r['ocr_unavailable']} · "
-                f"Fehler {r['failed']}")
+                f"Logos/Mailbilder übersprungen {r['skipped']} · Fehler {r['failed']}")
     if kind == "classify":
         return (f"Fertig: {r['done']} von {r['total']} Dokumenten eingestuft · relevant {r['relevant']} · "
                 f"zu prüfen {r['potential']} · vermutlich nicht relevant {r['not_relevant']} · "

@@ -39,6 +39,11 @@ wo der letzte aufgehört hat.
 - **Logos und Signaturbilder aussortieren:** „Logos und Mailbilder aussortieren“ aufklappen, Häkchen setzen. Die Liste
   zeigt nur kleine Bilder, die ausschließlich aus E-Mails stammen (Größe einstellbar). Kurz prüfen, dann
   „alle Dokumente der Liste“ → „Als nicht relevant markieren“. Nichts wird gelöscht.
+- **Logos gar nicht erst lesen:** Kleine Bilder (bis 50 KB) und im Mailtext eingebettete (bis 300 KB), die nur aus
+  E-Mails stammen, bekommen keine Texterkennung (spart bei vielen Mails viel Zeit) und werden beim Einstufen vorläufig
+  als „vermutlich nicht relevant“ markiert, wenn ihr Dateiname keinen steuerlichen Hinweis enthält. Betreff und
+  Absender der Mail zählen für das Bild nicht. Einstellbar unter „Regeln“ → „Logos und Mailbilder“. Schon
+  eingestufte Dokumente: „Alle neu einstufen“.
 
 ## 3. Wann erfolgt die automatische Zuordnung?
 
@@ -52,7 +57,8 @@ wo der letzte aufgehört hat.
   - *Potenziell relevant* – Prüfung erforderlich (unsichere Kategorie, Immobilie oder Jahr offen, Anschaffungs-/Herstellungskosten
     und Abschreibung immer, Dokumente ohne lesbaren Text).
   - *Vermutlich nicht relevant* – nur bei eindeutigen Gegenindizien (Newsletter, Logos, Signaturbilder) und ohne jedes
-    positive Signal. Wird nie gelöscht und ist jederzeit änderbar.
+    positive Signal. Auch kleine oder eingebettete Bilder, die nur aus E-Mails stammen und im Dateinamen keinen
+    steuerlichen Hinweis haben. Wird nie gelöscht und ist jederzeit änderbar.
   - *Nicht klassifiziert* – nichts Verwertbares gefunden.
 - **Steuerjahr:** aus Zahlungsdatum, sonst Leistungszeitraum (nur ein Jahr), sonst Rechnungsdatum. Das Dokumentdatum
   allein setzt nie ein Jahr, mehrjährige Zeiträume bleiben offen.

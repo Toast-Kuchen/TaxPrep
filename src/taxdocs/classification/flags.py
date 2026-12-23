@@ -15,7 +15,7 @@ FLAG_LABELS = {
 # Diese Hinweise stellen ein Dokument in die Prüfwarteschlange; die übrigen sind rein informativ.
 QUEUE_FLAGS = ("kategorie_unsicher", "immobilie_unklar", "immobilie_mehrdeutig", "jahr_unklar", "kein_text",
                "abgrenzung")
-NO_TEXT_STATES = {"empty", "ocr_unavailable", "failed", "unsupported"}
+NO_TEXT_STATES = {"empty", "ocr_unavailable", "failed", "unsupported", "skipped"}
 
 
 def compute_flags(status: str, rows: list[dict], categories: dict[int, dict], extraction_status: str | None,

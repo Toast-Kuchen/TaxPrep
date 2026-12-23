@@ -12,6 +12,11 @@ DEFAULTS: dict[str, str] = {
     "ocr.dpi": "300",
     "ocr.max_pages": "60",
     "extract.max_file_mb": "300",
+    # Logos und Mailbilder: Bild, das nur aus E-Mails stammt und klein (oder im Mailtext eingebettet) ist
+    "mailimg.skip_ocr": "1",         # Texterkennung für solche Bilder überspringen
+    "mailimg.auto": "1",             # ohne eigenen steuerlichen Hinweis vorläufig „vermutlich nicht relevant“
+    "mailimg.small_kb": "50",        # kleine Bilder bis zu dieser Größe
+    "mailimg.inline_kb": "300",      # im Mailtext eingebettete Bilder bis zu dieser Größe
     # Klassifizierung (Phase 3)
     "cls.threshold_relevant": "0.75",
     "cls.threshold_potential": "0.35",
@@ -40,6 +45,10 @@ def get_int(conn: sqlite3.Connection, key: str) -> int:
         return int(float(get(conn, key)))
     except ValueError:
         return int(DEFAULTS[key])
+
+
+def get_bool(conn: sqlite3.Connection, key: str) -> bool:
+    return get(conn, key).strip().lower() in ("1", "true", "ja", "yes")
 
 
 def set_value(conn: sqlite3.Connection, key: str, value: str | float | int) -> None:

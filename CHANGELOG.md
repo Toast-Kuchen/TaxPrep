@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.3 (Logos und Mailbilder automatisch erkennen)
+
+- **Erkennung:** Ein Bild gilt als Logo oder Mailbild, wenn es **nur aus E-Mails** stammt (nie auf dem NAS gefunden)
+  und **klein** (bis 50 KB) oder **im Mailtext eingebettet** (bis 300 KB) ist. Größere eingebettete oder angehängte
+  Bilder bleiben unberührt, sie könnten echte Scans sein. Beide Grenzen sind unter „Regeln“ einstellbar.
+- **Texterkennung wird übersprungen:** Für solche Bilder startet keine OCR, die Datei wird nicht einmal geöffnet
+  (Lesestatus „übersprungen (Logo/Mailbild)“). Messung mit 300 erfundenen Logos: 0,1 s statt 50 s. Wird das
+  Überspringen ausgeschaltet, liest „Fehlgeschlagene erneut versuchen“ die Bilder nachträglich.
+- **Vorläufig „vermutlich nicht relevant“:** Solche Bilder werden beim Einstufen automatisch so markiert, **wenn ihr
+  eigener Dateiname oder Text keinen steuerlichen Hinweis liefert**. Betreff und Absender der Mail zählen für das Bild
+  nicht (ein Logo im Anhang einer „Grundsteuerbescheid“-Mail ist kein Bescheid). Die Begründung steht in der
+  Historie. Manuell geprüfte Dokumente bleiben unverändert, die Einstufung ist jederzeit änderbar.
+- Beides lässt sich unter „Regeln“ → „Logos und Mailbilder (automatisch erkennen)“ ein- und ausschalten. Für bereits
+  eingelesene Dokumente: „Alle neu einstufen“.
+- Neue Einstellungen `mailimg.*` (keine Migration nötig), neues Modul `taxdocs.mailimages`.
+
 ## 0.3.2 (Dokumentenseite: Zeilenauswahl, Sammelaktionen, alle Einträge)
 
 - **Details per Klick:** Das Auswahlfeld „Dokument-Details“ entfällt. Ein Klick auf das Kästchen links in der Tabelle

@@ -1,0 +1,357 @@
+"""Dokumententabelle: alle Einträge, Zeilenauswahl, Details, Sammelaktionen, Filter für Logos und Mailbilder."""
+
+import hashlib
+from email.message import EmailMessage
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("streamlit")
+pytest.importorskip("pandas")
+
+from streamlit.testing.v1 import AppTest  # noqa: E402
+
+from taxdocs import config, db, ingest, jobs  # noqa: E402
+from taxdocs import repository as repo  # noqa: E402
+from taxdocs.classification import manual as man  # noqa: E402
+from tests.helpers import PDF_BYTES, PNG_BYTES, add_document, mbox_bytes  # noqa: E402
+
+APP = str(Path(__file__).resolve().parents[1] / "src" / "taxdocs" / "ui" / "app.py")
+
+
+@pytest.fixture
+def app(tmp_path, monkeypatch):
+    monkeypatch.setenv("TAXDOCS_DATA_DIR", str(tmp_path / "data"))
+    jobs.manager.join(30)
+    jobs.manager.dismiss()
+    yield AppTest.from_file(APP, default_timeout=60)
+    jobs.manager.join(30)
+    jobs.manager.dismiss()
+
+
+def _db():
+    return db.open_database(config.db_path())
+
+
+def _sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _no_exception(at):
+    assert not at.exception, [e.value for e in at.exception]
+
+
+def _open_documents(app):
+    app.run()
+    app.sidebar.radio[0].set_value("Dokumente").run()
+    _no_exception(app)
+
+
+def _select_rows(app, *positions):
+    """Wählt Zeilen der Tabelle wie ein Klick auf das Kästchen links (Zeilennummern ab 0)."""
+    key = app.session_state["doc_table_key"]
+    app.session_state[key] = {"selection": {"rows": list(positions), "columns": [], "cells": []}}
+    app.run()
+    _no_exception(app)
+
+
+def _button(app, label):
+    return next(b for b in app.button if b.label == label)
+
+
+def _seed(conn, n, prefix="beleg"):
+    return [add_document(conn, f"{prefix}_{i:04d}.pdf", nas_path=f"/nas/{prefix}_{i:04d}.pdf") for i in range(n)]
+
+
+def _est_category(conn):
+    cats = repo.list_categories(conn)
+    return next(c for c in cats if c["area"] == "einkommensteuer")
+
+
+# ---------------------------------------------------------------- Repository
+
+
+def test_list_documents_has_no_limit_by_default(conn):
+    _seed(conn, 650)
+    assert len(repo.list_documents(conn)) == 650
+    assert len(repo.list_documents(conn, limit=7)) == 7
+    assert repo.list_documents(conn)[0]["file_name"] == "beleg_0649.pdf"       # neueste zuerst
+
+
+def test_mail_image_filter(conn, tmp_path):
+    small_inline = _mail("Logo", "image001.png", PNG_BYTES, inline=True)
+    same_logo_again = _mail("Noch ein Logo", "image001.png", PNG_BYTES, inline=True)
+    small_attached = _mail("Foto", "foto.png", PNG_BYTES + b"2", inline=False)
+    big_image = _mail("Scan", "scan.png", PNG_BYTES + b"x" * 80_000, inline=False)
+    pdf = _mail("Rechnung", "rechnung.pdf", PDF_BYTES, inline=False)
+    mbox = tmp_path / "m.mbox"
+    mbox.write_bytes(mbox_bytes([small_inline, same_logo_again, small_attached, big_image, pdf]))
+    nas = tmp_path / "nas"
+    nas.mkdir()
+    (nas / "nas_bild.png").write_bytes(PNG_BYTES + b"nas")
+    ingest.scan_nas(conn, nas)
+    ingest.import_mbox(conn, mbox, tmp_path / "att")
+
+    def names(**kw):
+        return sorted(r["file_name"] for r in repo.list_documents(conn, repo.DocumentFilter(**kw)))
+
+    assert len(repo.list_documents(conn)) == 5                       # gleiches Logo = ein Dokument
+    assert names(mail_images_max_kb=50) == ["foto.png", "image001.png"]
+    assert names(mail_images_max_kb=50, only_inline=True) == ["image001.png"]
+    assert names(mail_images_max_kb=100) == ["foto.png", "image001.png", "scan.png"]
+    assert names(mail_images_max_kb=None) == ["foto.png", "image001.png", "nas_bild.png", "rechnung.pdf", "scan.png"]
+    # Bild, das auch auf dem NAS liegt, ist kein Mailbild
+    (nas / "kopie.png").write_bytes(PNG_BYTES + b"2")
+    ingest.scan_nas(conn, nas)
+    assert names(mail_images_max_kb=50) == ["image001.png"]
+
+
+def _mail(subject, filename, data, inline):
+    m = EmailMessage()
+    m["From"] = "Absender <a@example.org>"
+    m["To"] = "ich@example.org"
+    m["Subject"] = subject
+    m["Date"] = "Tue, 05 Mar 2024 10:00:00 +0100"
+    m["Message-ID"] = f"<{subject.replace(' ', '')}@example>"
+    m.set_content("Text")
+    maintype, subtype = ("image", "png") if filename.endswith(".png") else ("application", "pdf")
+    if inline:
+        m.add_attachment(data, maintype=maintype, subtype=subtype, filename=filename, disposition="inline",
+                         cid="<c1@example>")
+    else:
+        m.add_attachment(data, maintype=maintype, subtype=subtype, filename=filename)
+    return m
+
+
+# ---------------------------------------------------------------- Sammelzuordnung (ohne Oberfläche)
+
+
+def test_bulk_assign_replace_and_add_keep_history(conn):
+    ids = _seed(conn, 3)
+    cat = _est_category(conn)
+    other = next(c for c in repo.list_categories(conn) if c["area"] == "einkommensteuer" and c["id"] != cat["id"])
+    assert man.bulk_assign(conn, ids[:2], "relevant", cat["id"], 2023) == (2, 0)
+    for i in ids[:2]:
+        row = conn.execute("SELECT status, manually_reviewed FROM (SELECT classification_status AS status, "
+                           "manually_reviewed FROM documents WHERE id=?)", (i,)).fetchone()
+        assert (row["status"], row["manually_reviewed"]) == ("relevant", 1)
+        assert [(a["category_id"], a["tax_year"], a["source"]) for a in man.get_assignments(conn, i)] == \
+            [(cat["id"], 2023, "manual")]
+    assert conn.execute("SELECT classification_status, manually_reviewed FROM documents WHERE id=?",
+                        (ids[2],)).fetchone()[:] == ("unclassified", 0)
+
+    man.bulk_assign(conn, ids[:1], "potential", other["id"], None, mode="add")          # ergänzen, Jahr offen
+    got = sorted((a["category_id"], a["tax_year"]) for a in man.get_assignments(conn, ids[0]))
+    assert got == sorted([(cat["id"], 2023), (other["id"], None)])
+    man.bulk_assign(conn, ids[:1], "relevant", other["id"], "2024", mode="replace")     # Jahr als Text, ersetzen
+    assert [(a["category_id"], a["tax_year"]) for a in man.get_assignments(conn, ids[0])] == [(other["id"], 2024)]
+    hist = man.history(conn, ids[0])
+    assert hist[0]["reason"].startswith("Sammelaktion: ") and "2024" in hist[0]["reason"]
+    assert len(hist) == 3                                          # jede Änderung steht in der Historie
+
+
+def test_bulk_assign_rejects_bad_input_and_changes_nothing(conn):
+    ids = _seed(conn, 2)
+    cat = _est_category(conn)
+    rental = next(c for c in repo.list_categories(conn) if c["area"] == "vermietung")
+    for kwargs in (dict(status="relevant", category_id=None), dict(status="relevant", category_id=9999),
+                   dict(status="not_relevant", category_id=cat["id"]),
+                   dict(status="relevant", category_id=cat["id"], tax_year="abc"),
+                   dict(status="relevant", category_id=cat["id"], tax_year=1800),
+                   dict(status="relevant", category_id=cat["id"], mode="zusammen"),
+                   dict(status="relevant", category_id=cat["id"], property_id=1)):     # Immobilie bei ESt-Kategorie
+        with pytest.raises(man.ManualError):
+            man.bulk_assign(conn, ids, **kwargs)
+    assert conn.execute("SELECT COUNT(*) FROM document_tax_assignments").fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM documents WHERE manually_reviewed=1").fetchone()[0] == 0
+    # Vermietungs-Kategorie ohne Immobilie ist erlaubt (wird als „Immobilie offen“ zur Prüfung gestellt)
+    assert man.bulk_assign(conn, ids, "relevant", rental["id"], 2023) == (2, 0)
+    assert "immobilie_unklar" in conn.execute("SELECT review_flags FROM documents WHERE id=?", (ids[0],)).fetchone()[0]
+    # unbekannte Dokumente werden übersprungen
+    assert man.bulk_assign(conn, [ids[0], 424242], "relevant", cat["id"], 2023) == (1, 1)
+
+
+def test_bulk_is_one_transaction_and_rolls_back_on_unexpected_error(conn, monkeypatch):
+    ids = _seed(conn, 4)
+    cat = _est_category(conn)
+    real = man.save_manual
+    calls = []
+
+    def flaky(*a, **k):
+        calls.append(1)
+        if len(calls) == 3:
+            raise RuntimeError("Festplatte voll")
+        return real(*a, **k)
+
+    monkeypatch.setattr(man, "save_manual", flaky)
+    with pytest.raises(RuntimeError):
+        man.bulk_assign(conn, ids, "relevant", cat["id"], 2023)
+    assert conn.execute("SELECT COUNT(*) FROM documents WHERE manually_reviewed=1").fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM document_tax_assignments").fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM classification_history").fetchone()[0] == 0
+
+
+def test_bulk_not_relevant_and_reset(conn):
+    ids = _seed(conn, 3)
+    assert man.bulk_mark_not_relevant(conn, ids) == 3
+    assert {r[0] for r in conn.execute("SELECT classification_status FROM documents")} == {"not_relevant"}
+    assert man.bulk_reset_to_auto(conn, ids) == 3
+    assert conn.execute("SELECT COUNT(*) FROM documents WHERE manually_reviewed=1").fetchone()[0] == 0
+
+
+# ---------------------------------------------------------------- Oberfläche
+
+
+def test_table_shows_all_documents_and_a_row_click_opens_details_below(app):
+    conn = _db()
+    _seed(conn, 520)
+    conn.close()
+    _open_documents(app)
+    assert any(c.value == "520 Dokumente" for c in app.caption)
+    assert not any("max. 500" in c.value for c in app.caption)
+    table = app.dataframe[0].value
+    assert len(table) == 520 and table.iloc[0]["Dateiname"] == "beleg_0519.pdf"
+    assert not any(sb.label == "Dokument-Details" for sb in app.selectbox)          # kein Auswahlfeld mehr
+    assert not app.subheader                                                       # ohne Auswahl keine Details
+
+    _select_rows(app, 3)
+    assert [s.value for s in app.subheader] == ["beleg_0516.pdf"]                   # Zeile 3 = viertneuestes Dokument
+    _select_rows(app, 0, 1)
+    assert not app.subheader
+    assert any("2 Dokumente ausgewählt" in i.value for i in app.info)
+    _select_rows(app)
+    assert not app.subheader
+
+
+def test_selection_resets_when_the_filter_changes(app):
+    conn = _db()
+    _seed(conn, 30)
+    conn.close()
+    _open_documents(app)
+    _select_rows(app, 2)
+    assert app.subheader
+    app.text_input[0].set_value("beleg_0001").run()                 # Suchfilter → andere Liste
+    _no_exception(app)
+    assert len(app.dataframe[0].value) == 1
+    assert not app.subheader                                       # alte Zeilennummer zeigt nicht auf ein falsches Dokument
+
+
+def test_bulk_assign_selected_rows_via_form(app, tmp_path):
+    conn = _db()
+    ids = _seed(conn, 3)
+    cat = _est_category(conn)
+    conn.close()
+    _open_documents(app)
+    _select_rows(app, 0, 1)                                         # die beiden neuesten
+    _button(app, "2 Dokumente zuordnen").click().run()               # ohne Kategorie: Fehlermeldung, nichts geändert
+    assert any("Kategorie" in e.value for e in app.error)
+    assert _db().execute("SELECT COUNT(*) FROM documents WHERE manually_reviewed=1").fetchone()[0] == 0
+    app.selectbox(key="bulk_cat").select(cat["id"])
+    app.text_input(key="bulk_year").set_value("2024")
+    _button(app, "2 Dokumente zuordnen").click().run()
+    _no_exception(app)
+    assert any("2 Dokumente zugeordnet" in s.value for s in app.success)
+    conn = _db()
+    for i in (ids[2], ids[1]):
+        assert conn.execute("SELECT classification_status, manually_reviewed FROM documents WHERE id=?",
+                            (i,)).fetchone()[:] == ("relevant", 1)
+        assert [(a["category_id"], a["tax_year"]) for a in man.get_assignments(conn, i)] == [(cat["id"], 2024)]
+    assert conn.execute("SELECT classification_status, manually_reviewed FROM documents WHERE id=?",
+                        (ids[0],)).fetchone()[:] == ("unclassified", 0)         # nicht ausgewählt
+    conn.close()
+    assert not app.subheader and not any("ausgewählt" in i.value for i in app.info)  # Auswahl ist zurückgesetzt
+
+
+def test_confirmation_is_required_for_all_in_list_and_for_large_selections(app):
+    conn = _db()
+    _seed(conn, 40)
+    conn.close()
+    _open_documents(app)
+
+    # „alle in der Liste“ → ohne Bestätigung gesperrt
+    app.radio(key="bulk_scope_a").set_value("alle Dokumente der Liste").run()
+    assert _button(app, "Als nicht relevant markieren").disabled
+    assert _button(app, "40 Dokumente zuordnen").disabled
+    app.checkbox(key="bulk_confirm_all_40").check().run()
+    assert not _button(app, "Als nicht relevant markieren").disabled
+    _button(app, "Als nicht relevant markieren").click().run()
+    _no_exception(app)
+    assert any("40 Dokumente als nicht relevant markiert" in s.value for s in app.success)
+    conn = _db()
+    assert conn.execute("SELECT COUNT(*) FROM documents WHERE classification_status='not_relevant' "
+                        "AND manually_reviewed=1").fetchone()[0] == 40
+    conn.close()
+
+    # große Auswahl (mehr als 25) braucht ebenfalls eine Bestätigung, kleine nicht
+    _select_rows(app, *range(26))
+    assert _button(app, "Als nicht relevant markieren").disabled
+    _select_rows(app, *range(25))
+    assert not _button(app, "Als nicht relevant markieren").disabled
+
+    # Sammelaktion zurücknehmen
+    _button(app, "Auf automatische Einstufung zurücksetzen").click().run()
+    _no_exception(app)
+    conn = _db()
+    assert conn.execute("SELECT COUNT(*) FROM documents WHERE manually_reviewed=1").fetchone()[0] == 15
+    conn.close()
+
+
+def test_sort_out_logos_and_mail_images_and_originals_stay_unchanged(app, tmp_path):
+    nas = tmp_path / "nas"
+    nas.mkdir()
+    (nas / "nas_bild.png").write_bytes(PNG_BYTES + b"nas")
+    mbox = tmp_path / "m.mbox"
+    mbox.write_bytes(mbox_bytes([
+        _mail("Logo", "image001.png", PNG_BYTES, inline=True),
+        _mail("Noch ein Logo", "image001.png", PNG_BYTES, inline=True),
+        _mail("Scan", "scan.png", PNG_BYTES + b"x" * 80_000, inline=False),
+        _mail("Rechnung", "rechnung.pdf", PDF_BYTES, inline=False)]))
+    before = {p: _sha(p) for p in (nas / "nas_bild.png", mbox)}
+    conn = _db()
+    ingest.scan_nas(conn, nas)
+    ingest.import_mbox(conn, mbox, tmp_path / "att")
+    conn.close()
+
+    _open_documents(app)
+    assert any(c.value == "4 Dokumente" for c in app.caption)
+    assert set(app.dataframe[0].value["Quelle"]) == {"NAS", "E-Mail (eingebettet)", "E-Mail"}
+    app.checkbox(key="mail_images").check().run()
+    _no_exception(app)
+    shown = app.dataframe[0].value
+    assert list(shown["Dateiname"]) == ["image001.png"]            # zwei Mails, ein Dokument; Scan zu groß, PDF kein Bild
+    assert shown.iloc[0]["Fundorte"] == 2
+
+    app.radio(key="bulk_scope_a").set_value("alle Dokumente der Liste").run()
+    app.checkbox(key="bulk_confirm_all_1").check().run()
+    _button(app, "Als nicht relevant markieren").click().run()
+    _no_exception(app)
+
+    conn = _db()
+    status = {r["file_name"]: (r["classification_status"], r["manually_reviewed"])
+              for r in conn.execute("SELECT file_name, classification_status, manually_reviewed FROM documents")}
+    assert status == {"image001.png": ("not_relevant", 1), "nas_bild.png": ("unclassified", 0),
+                      "scan.png": ("unclassified", 0), "rechnung.pdf": ("unclassified", 0)}
+    conn.close()
+    assert {p: _sha(p) for p in before} == before                  # Originale unverändert
+
+
+def test_originals_unchanged_by_bulk_actions(app, tmp_path):
+    nas = tmp_path / "nas"
+    nas.mkdir()
+    files = []
+    for i in range(3):
+        f = nas / f"beleg_{i}.pdf"
+        f.write_bytes(PDF_BYTES + str(i).encode())
+        files.append(f)
+    before = {f: (_sha(f), f.stat().st_mtime_ns) for f in files}
+    conn = _db()
+    ingest.scan_nas(conn, nas)
+    cat = _est_category(conn)
+    conn.close()
+    _open_documents(app)
+    _select_rows(app, 0, 1, 2)
+    app.selectbox(key="bulk_cat").select(cat["id"])
+    _button(app, "3 Dokumente zuordnen").click().run()
+    _no_exception(app)
+    assert any("3 Dokumente zugeordnet" in s.value for s in app.success)
+    assert {f: (_sha(f), f.stat().st_mtime_ns) for f in files} == before

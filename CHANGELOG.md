@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.2 (Dokumentenseite: Zeilenauswahl, Sammelaktionen, alle Einträge)
+
+- **Details per Klick:** Das Auswahlfeld „Dokument-Details“ entfällt. Ein Klick auf das Kästchen links in der Tabelle
+  zeigt das Dokument mit allen Details darunter (Vorschau, Einstufung, Metadaten, Text, Fundorte).
+- **Mehrfachauswahl und Sammelaktionen:** Mehrere Zeilen markieren oder „alle Dokumente der Liste“ wählen, dann
+  Vorschläge übernehmen, als nicht relevant markieren, auf automatische Einstufung zurücksetzen oder einer
+  Steuerkategorie mit Steuerjahr und Immobilie zuordnen (bisherige Zuordnungen ersetzen oder ergänzen). Ab 26
+  Dokumenten und bei „alle der Liste“ ist eine ausdrückliche Bestätigung nötig. Jede Sammelaktion läuft in **einer**
+  Transaktion (5000 Dokumente in unter einer Sekunde) und bei einem Fehler wird nichts geändert. Der Stand vorher
+  bleibt in der Historie.
+- **Alle Einträge:** Die Begrenzung auf 500 Zeilen entfällt; getestet mit über 5000 Dokumenten.
+- **Logos und Mailbilder aussortieren:** Filter „nur mögliche Logos und Mailbilder“ (Bilder, die nur aus E-Mails
+  stammen, bis zu einer wählbaren Größe, optional nur im Mailtext eingebettete). Gleiche Bilder sind ohnehin ein
+  Dokument. Zusammen mit „alle Dokumente der Liste“ lassen sie sich mit einer Aktion als nicht relevant markieren.
+- Neue Spalte „Quelle“ (NAS, E-Mail, E-Mail eingebettet).
+
 ## 0.3.1 (Paket- und Startkorrektur)
 
 - **PDFs wurden nicht gelesen:** Die Startdatei baute die Laufzeit nur auf, wenn `runtime\python.exe` fehlte. Lag ein

@@ -33,9 +33,13 @@ Streamlit-UI (src/taxdocs/ui/app.py + page_*.py, nur 127.0.0.1)
 Start: `Start_Steuerdokumente.bat` → portable Python in `runtime/` (vorgefertigt im Release-Paket oder per
 `scripts/bootstrap.ps1` beim ersten Start) → `streamlit run`.
 
-Dokumentenseite: Die Tabelle ist ein `st.dataframe` mit Zeilenauswahl; Details und Sammelaktionen (`ui/bulk_panel.py`,
-`classification/manual.bulk_*`) beziehen sich auf die gewählten Zeilen oder die ganze gefilterte Liste. Die Auswahl gilt nur
-für genau diese Liste (Schlüssel enthält Filter und Zeilen) und wird nach jeder Sammelaktion geleert.
+Dokumentenseite: Die Tabelle ist ein `st.dataframe` mit `selection_mode=["multi-row", "single-cell"]` (Streamlit ≥ 1.49).
+Ein Klick in eine Zelle (`selection.cells`) wählt die Zeile für die Detailansicht unter der Tabelle und färbt sie ein
+(`_clicked_row`, `_highlight`); die Kästchen links (`selection.rows`) gelten nur für Sammelaktionen
+(`ui/bulk_panel.py`, `classification/manual.bulk_*`), die sich auf die angehakten Zeilen oder die ganze gefilterte Liste
+beziehen. Beide Auswahlen sind unabhängig voneinander. Sie gelten nur für genau diese Liste (Schlüssel enthält Filter und
+Zeilen) und werden nach jeder Sammelaktion geleert. `taxdocs.diagnostics` meldet eine zu alte Streamlit-Version wie ein
+fehlendes Modul, damit der Start-Batch sie aktualisiert.
 
 Logos und Mailbilder (`mailimages.py`): Ein Dokument ist ein Mailbild, wenn es eine Bilddatei ist, nur Fundorte vom Typ
 `email_attachment` hat (nie `nas`) und klein oder (bis zu einer höheren Grenze) eingebettet ist (`email_attachments.is_inline`).

@@ -121,6 +121,45 @@ def test_mail_image_filter(conn, tmp_path):
     assert names(mail_images_max_kb=50) == ["image001.png"]
 
 
+def _source_fixture(conn, tmp_path):
+    """Je ein Dokument nur im NAS, nur als E-Mail-Anhang und an beiden Orten (gleicher Inhalt = ein Dokument)."""
+    nas = tmp_path / "nas"
+    nas.mkdir()
+    (nas / "nur_nas.pdf").write_bytes(PDF_BYTES + b"nas")
+    (nas / "beides.pdf").write_bytes(PDF_BYTES + b"beide")
+    mbox = tmp_path / "m.mbox"
+    mbox.write_bytes(mbox_bytes([
+        _mail("Erste", "beides_aus_mail.pdf", PDF_BYTES + b"beide", inline=False),
+        _mail("Zweite", "nur_mail.pdf", PDF_BYTES + b"mail", inline=False)]))
+    ingest.scan_nas(conn, nas)
+    ingest.import_mbox(conn, mbox, tmp_path / "att")
+    return nas, mbox
+
+
+def test_source_filter_and_counts(conn, tmp_path):
+    _source_fixture(conn, tmp_path)
+
+    def names(**kw):
+        return sorted(r["file_name"] for r in repo.list_documents(conn, repo.DocumentFilter(**kw)))
+
+    assert len(repo.list_documents(conn)) == 3                       # gleicher Inhalt in NAS und Mail = ein Dokument
+    assert names(source="") == ["beides.pdf", "nur_mail.pdf", "nur_nas.pdf"]
+    assert names(source="nas") == ["beides.pdf", "nur_nas.pdf"]       # alles, was im NAS liegt
+    assert names(source="email") == ["beides.pdf", "nur_mail.pdf"]     # alles, was als Mail-Anhang vorkam
+    assert names(source="only_nas") == ["nur_nas.pdf"]
+    assert names(source="only_email") == ["nur_mail.pdf"]
+    assert names(source="both") == ["beides.pdf"]
+    assert names(source="nas", search="nur") == ["nur_nas.pdf"]       # lässt sich mit anderen Filtern verbinden
+    assert repo.source_counts(conn) == {"only_nas": 1, "only_email": 1, "both": 1}
+    assert set(repo.SOURCE_LABELS) - {""} == {"nas", "email", "only_nas", "only_email", "both"}
+    with pytest.raises(ValueError):
+        repo.list_documents(conn, repo.DocumentFilter(source="kaputt"))
+
+
+def test_source_counts_of_an_empty_database(conn):
+    assert repo.source_counts(conn) == {"only_nas": 0, "only_email": 0, "both": 0}
+
+
 def _mail(subject, filename, data, inline):
     m = EmailMessage()
     m["From"] = "Absender <a@example.org>"
@@ -404,3 +443,33 @@ def test_clicked_row_is_read_from_the_cell_selection_and_highlighted():
     styler._compute()
     assert {row for row, _col in styler.ctx} == {4}                       # nur die angeklickte Zeile ist formatiert
     assert styler.data is view or styler.data.equals(view)
+
+
+def test_source_filter_on_the_documents_page_and_originals_unchanged(app, tmp_path):
+    conn = _db()
+    nas, mbox = _source_fixture(conn, tmp_path)
+    conn.close()
+    before = {p: _sha(p) for p in (nas / "nur_nas.pdf", nas / "beides.pdf", mbox)}
+
+    _open_documents(app)
+    box = app.selectbox(key="doc_source")
+    assert box.label == "Quelle" and box.value == ""
+    assert any("1 nur im NAS, 1 nur als E-Mail-Anhang, 1 an beiden Orten" in c.value for c in app.caption)
+    assert set(app.dataframe[0].value["Quelle"]) == {"NAS", "E-Mail", "NAS + E-Mail"}
+
+    for key, expected in (("only_nas", {"NAS"}), ("only_email", {"E-Mail"}), ("both", {"NAS + E-Mail"}),
+                          ("nas", {"NAS", "NAS + E-Mail"}), ("email", {"E-Mail", "NAS + E-Mail"})):
+        app.selectbox(key="doc_source").select(key).run()
+        _no_exception(app)
+        assert set(app.dataframe[0].value["Quelle"]) == expected, key
+        assert any(c.value == f"{len(app.dataframe[0].value)} Dokumente" for c in app.caption)
+    app.selectbox(key="doc_source").select("").run()
+    assert len(app.dataframe[0].value) == 3
+
+    # Die Auswahl gehört zur Liste: Quellenwechsel setzt Klick und Häkchen zurück
+    _click_row(app, 1)
+    assert app.subheader
+    app.selectbox(key="doc_source").select("only_nas").run()
+    _no_exception(app)
+    assert not app.subheader
+    assert {p: _sha(p) for p in before} == before                  # Originale unverändert

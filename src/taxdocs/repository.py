@@ -69,7 +69,29 @@ class DocumentFilter:
     # Mögliche Logos und Mailbilder: Bilddatei, kommt nur aus E-Mails, höchstens so groß (KB); None = Filter aus
     mail_images_max_kb: int | None = None
     only_inline: bool = False        # zusätzlich: im Mailtext eingebettet (Content-ID oder inline)
+    source: str = ""                 # Herkunft, Schlüssel aus SOURCE_LABELS; leer = alle
 
+
+# Herkunft eines Dokuments: Fundorte im NAS und/oder als E-Mail-Anhang (dasselbe Dokument kann an beiden liegen).
+# Die Beschriftungen enthalten bewusst keine Zahlen (sonst setzt der Browser die Auswahl zurück).
+SOURCE_LABELS = {
+    "": "alle",
+    "nas": "NAS (auch wenn zusätzlich in E-Mail)",
+    "email": "E-Mail (auch wenn zusätzlich im NAS)",
+    "only_nas": "nur NAS",
+    "only_email": "nur E-Mail",
+    "both": "in beiden: NAS und E-Mail",
+}
+_ON_NAS = "EXISTS (SELECT 1 FROM document_locations sn WHERE sn.document_id=d.id AND sn.location_type='nas')"
+_ON_MAIL = ("EXISTS (SELECT 1 FROM document_locations sm WHERE sm.document_id=d.id "
+            "AND sm.location_type='email_attachment')")
+_SOURCE_SQL = {
+    "nas": _ON_NAS,
+    "email": _ON_MAIL,
+    "only_nas": f"{_ON_NAS} AND NOT {_ON_MAIL}",
+    "only_email": f"{_ON_MAIL} AND NOT {_ON_NAS}",
+    "both": f"{_ON_NAS} AND {_ON_MAIL}",
+}
 
 IMAGE_TYPES = ("png", "jpg", "jpeg", "gif", "bmp", "webp", "tif", "tiff", "svg", "ico")
 
@@ -106,6 +128,10 @@ def _where(f: DocumentFilter) -> tuple[list[str], list[Any]]:
         if val:
             where.append(f"{col} {op} ?")
             params.append(val)
+    if f.source:
+        if f.source not in _SOURCE_SQL:
+            raise ValueError(f"Unbekannte Quelle: {f.source!r}")
+        where.append(f"({_SOURCE_SQL[f.source]})")
     if f.reviewed is not None:
         where.append("d.manually_reviewed=?")
         params.append(1 if f.reviewed else 0)
@@ -149,6 +175,14 @@ def list_documents(conn: sqlite3.Connection, flt: DocumentFilter | None = None,
     if limit is not None:
         return [dict(r) for r in conn.execute(sql + " LIMIT ?", [*params, limit])]
     return [dict(r) for r in conn.execute(sql, params)]
+
+
+def source_counts(conn: sqlite3.Connection) -> dict[str, int]:
+    """Wie viele Dokumente im gesamten Bestand nur im NAS, nur als E-Mail-Anhang oder an beiden Orten liegen."""
+    row = conn.execute(
+        f"SELECT COALESCE(SUM(n AND NOT m), 0), COALESCE(SUM(m AND NOT n), 0), COALESCE(SUM(n AND m), 0) FROM "
+        f"(SELECT {_ON_NAS} AS n, {_ON_MAIL} AS m FROM documents d)").fetchone()
+    return {"only_nas": int(row[0]), "only_email": int(row[1]), "both": int(row[2])}
 
 
 def get_document(conn: sqlite3.Connection, document_id: int) -> dict[str, Any] | None:

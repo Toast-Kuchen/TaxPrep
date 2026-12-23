@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.5 (Dokumentenübersicht: Filter „Quelle“)
+
+- Neuer Filter **Quelle** oben in der Dokumentenübersicht: alle, NAS, E-Mail, nur NAS, nur E-Mail oder in beiden.
+  Dasselbe Dokument kann im NAS liegen und als E-Mail-Anhang vorkommen (gleicher Inhalt = ein Dokument); „NAS“ und
+  „E-Mail“ zeigen alles, was dort (auch) liegt, „nur …“ und „in beiden“ trennen die Fälle scharf. Der Filter lässt sich
+  mit allen anderen verbinden, auch mit dem Logo-Filter.
+- Unter dem Filter steht, wie viele Dokumente im gesamten Bestand nur im NAS, nur als E-Mail-Anhang und an beiden Orten
+  liegen. Die Spalte „Quelle“ der Tabelle zeigt es weiterhin je Dokument.
+- Technik: `DocumentFilter.source`, `repository.SOURCE_LABELS` und `repository.source_counts`; ein unbekannter Wert
+  löst einen Fehler aus, statt stillschweigend alles zu zeigen.
+
 ## Unveröffentlicht (Auslieferung des Windows-Pakets)
 
 - Anlass: Chrome blockierte den Download des Pakets als gefährlich (23.12.2026).

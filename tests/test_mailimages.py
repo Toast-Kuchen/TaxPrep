@@ -121,7 +121,10 @@ def test_extraction_skips_mail_images_without_opening_them(world, monkeypatch):
     assert repo.EXTRACTION_LABELS["skipped"] in repo.EXTRACTION_LABELS.values()
     row = conn.execute("SELECT extracted_text, text_source FROM documents WHERE file_name='image001.png'").fetchone()
     assert (row["extracted_text"], row["text_source"]) == (None, None)
-    assert conn.execute("SELECT COUNT(*) FROM processing_errors").fetchone()[0] == 0
+    # Übersprungene Bilder erzeugen nie einen Fehlereintrag (auch dort nicht, wo Tesseract fehlt und die anderen
+    # Bilder als „OCR fehlte“ im Fehlerprotokoll landen)
+    assert conn.execute("SELECT COUNT(*) FROM processing_errors e JOIN documents d ON d.id=e.document_id "
+                        "WHERE d.extraction_status='skipped'").fetchone()[0] == 0
 
 
 def test_switching_skip_off_reads_the_images_again_on_retry(world):

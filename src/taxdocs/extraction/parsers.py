@@ -29,7 +29,7 @@ class ExtractOptions:
 
 @dataclass
 class ExtractResult:
-    status: str = "done"              # done | empty | unsupported | failed | ocr_unavailable
+    status: str = "done"              # done | empty | unsupported | failed | ocr_unavailable | skipped
     text: str = ""
     source: str | None = None          # pdf_text | ocr | pdf_text+ocr | docx | xlsx | text | html | image_ocr
     page_count: int | None = None

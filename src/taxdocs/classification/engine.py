@@ -12,6 +12,7 @@ import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from .. import mailimages
 from .. import settings as cfg
 from . import flags as fl
 from . import properties as props
@@ -31,6 +32,7 @@ from .years import BASIS_LABELS, suggest_year
 Progress = Callable[[int, int, str], None]
 Cancel = Callable[[], bool]
 CTX_BOOST = 0.3         # Immobilienbezug stärkt Kategorien der Vermietung, die ohnehin Treffer haben
+MAIL_IMAGE_SCORE = 0.6  # Sicherheit „vermutlich nicht relevant“ für ein Mailbild ohne eigenen Hinweis
 
 
 @dataclass
@@ -66,6 +68,7 @@ class DocInput:
     svc_start: str | None = None
     svc_end: str | None = None
     extraction_status: str | None = None
+    mail_image: bool = False        # Logo/Mailbild: Betreff und Absender der Mail zählen für das Bild nicht
 
 
 @dataclass
@@ -87,6 +90,7 @@ class Decision:
     flags: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     context_boost: bool = False
+    mail_image: bool = False
 
 
 # ------------------------------------------------------------------ Eingabe
@@ -97,7 +101,8 @@ def _folder_parts(path: str) -> str:
     return " / ".join(fold(p) for p in parts[:-1] if p)
 
 
-def load_doc_input(conn: sqlite3.Connection, document_id: int) -> DocInput | None:
+def load_doc_input(conn: sqlite3.Connection, document_id: int,
+                   mail_policy: mailimages.Policy | None = None) -> DocInput | None:
     d = conn.execute("SELECT * FROM documents WHERE id=?", (document_id,)).fetchone()
     if d is None:
         return None
@@ -120,17 +125,22 @@ def load_doc_input(conn: sqlite3.Connection, document_id: int) -> DocInput | Non
             subjects.append(r["subject"])
     doc.sender = " | ".join(dict.fromkeys(senders))
     doc.subject = " | ".join(dict.fromkeys(subjects))
+    mail_policy = mail_policy or mailimages.Policy.from_db(conn)
+    doc.mail_image = mail_policy.auto and mailimages.is_mail_image(conn, document_id, mail_policy)
     return doc
 
 
 def _haystacks(doc: DocInput) -> dict[str, str]:
+    # Betreff und Absender gehören der E-Mail, nicht dem Bild: ein Logo im Anhang einer „Rechnung“-Mail ist keine
+    # Rechnung. Der Aussteller ist bei Bildern ohne Text nur der Absender und zählt deshalb ebenfalls nicht.
+    own = not doc.mail_image
     return {
         "text": fold(doc.text),
         "filename": " | ".join(fold(n) for n in doc.names),
         "path": " | ".join(_folder_parts(p) for p in doc.paths),
-        "sender": fold(doc.sender),
-        "subject": fold(doc.subject),
-        "issuer": fold(doc.issuer),
+        "sender": fold(doc.sender) if own else "",
+        "subject": fold(doc.subject) if own else "",
+        "issuer": fold(doc.issuer) if own else "",
     }
 
 
@@ -167,7 +177,7 @@ def noisy_or(values: list[float]) -> float:
 
 def decide(doc: DocInput, rules: list[Rule], keys: list[props.PropertyKey], categories: dict[int, dict],
            th: Thresholds) -> Decision:
-    out = Decision()
+    out = Decision(mail_image=doc.mail_image)
     hay = _haystacks(doc)
     pos, neg = collect_hits(hay, rules)
     out.hits, out.negative_hits = pos, neg
@@ -227,6 +237,10 @@ def decide(doc: DocInput, rules: list[Rule], keys: list[props.PropertyKey], cate
     elif neg_score >= th.not_relevant:
         out.status = "not_relevant"
         out.score = neg_score
+    elif doc.mail_image and not pos:
+        # Logo/Mailbild ohne jeden eigenen steuerlichen Hinweis: vorläufig nicht relevant, jederzeit korrigierbar.
+        out.status = "not_relevant"
+        out.score = noisy_or([neg_score, MAIL_IMAGE_SCORE])
     else:
         out.status = "unclassified"
         if best_id is not None and best > 0:
@@ -282,8 +296,15 @@ def build_reason(d: Decision, categories: dict[int, dict], prop_names: dict[int,
         else:
             parts.append("Steuerjahr offen.")
     elif d.status == "not_relevant":
-        parts.append("Nur Hinweise auf Werbung/Signatur/Bildanhang, keine steuerlichen Hinweise: "
-                     + "; ".join(f"{h.rule.name} ({h.where})" for h in d.negative_hits) + ".")
+        if d.mail_image:
+            parts.append("Kleines oder eingebettetes Bild, das nur aus E-Mails stammt (vermutlich Logo oder Signatur), "
+                         "ohne eigenen steuerlichen Hinweis in Dateiname oder Text; Betreff und Absender der Mail "
+                         "zählen für das Bild nicht.")
+            if d.negative_hits:
+                parts.append("Zusätzlich: " + "; ".join(f"{h.rule.name} ({h.where})" for h in d.negative_hits) + ".")
+        else:
+            parts.append("Nur Hinweise auf Werbung/Signatur/Bildanhang, keine steuerlichen Hinweise: "
+                         + "; ".join(f"{h.rule.name} ({h.where})" for h in d.negative_hits) + ".")
     else:
         parts.append("Keine ausreichenden Hinweise für eine Einstufung.")
     parts.extend(d.notes)
@@ -312,7 +333,7 @@ def _details(d: Decision, doc: DocInput, categories: dict[int, dict], sig: list)
                                     for m in d.property_candidates]},
         "year": {"years": d.years, "basis": d.year_basis, "confidence": d.year_confidence,
                  "suggestion": d.year_suggestion},
-        "flags": d.flags, "context_boost": d.context_boost,
+        "flags": d.flags, "context_boost": d.context_boost, "mail_image": d.mail_image,
     }
 
 
@@ -351,7 +372,7 @@ def apply_decision(conn: sqlite3.Connection, doc: DocInput, d: Decision, categor
                  d.year_confidence if y is not None else None))
     conn.execute("UPDATE documents SET classification_status=?, classified_at=datetime('now'), review_flags=? WHERE id=?",
                  (d.status, fl.join_flags(d.flags), doc.id))
-    meaningful = d.hits or d.negative_hits or previous is not None
+    meaningful = d.hits or d.negative_hits or previous is not None or (d.mail_image and d.status == "not_relevant")
     if meaningful and previous != sig:
         top = None
         pool = [h for h in d.hits if h.rule.category_id == d.category_id] if d.category_id else d.negative_hits
@@ -405,6 +426,7 @@ def run_classification(conn: sqlite3.Connection, mode: str = "pending", ids: lis
     keys = props.list_keys(conn, only_enabled=True)
     categories = _categories(conn)
     th = Thresholds.from_db(conn)
+    mail_policy = mailimages.Policy.from_db(conn)
     prop_names = {p["id"]: p["name"] for p in props.list_properties(conn)}
     if mode == "all" and ids is None:
         s.skipped_manual = conn.execute("SELECT COUNT(*) FROM documents WHERE manually_reviewed=1").fetchone()[0]
@@ -414,7 +436,7 @@ def run_classification(conn: sqlite3.Connection, mode: str = "pending", ids: lis
                 s.status = "cancelled"
                 break
             try:
-                doc = load_doc_input(conn, doc_id)
+                doc = load_doc_input(conn, doc_id, mail_policy)
                 if doc is None:
                     continue
                 decision = decide(doc, rules, keys, categories, th)

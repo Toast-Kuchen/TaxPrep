@@ -9,7 +9,7 @@ import os
 import pandas as pd
 import streamlit as st
 
-from taxdocs import overrides
+from taxdocs import overrides, settings
 from taxdocs import repository as repo
 from taxdocs.classification.properties import list_properties
 from taxdocs.preview import build_preview
@@ -185,7 +185,8 @@ def render(conn) -> None:  # noqa: ANN001
                    "„Als nicht relevant markieren“. Nichts wird gelöscht; die Einstufung ist jederzeit änderbar.")
         c = st.columns([2, 1, 2])
         only_imgs = c[0].checkbox("Nur mögliche Logos und Mailbilder zeigen", key="mail_images")
-        max_kb = int(c[1].number_input("bis KB", 1, 5000, 50, key="mail_images_kb"))
+        max_kb = int(c[1].number_input("bis KB", 1, 5000, settings.get_int(conn, "mailimg.small_kb"),
+                                       key="mail_images_kb"))
         only_inline = c[2].checkbox("nur im Mailtext eingebettete", key="mail_inline")
     flt = repo.DocumentFilter(
         mail_images_max_kb=max_kb if only_imgs else None, only_inline=only_inline and only_imgs,

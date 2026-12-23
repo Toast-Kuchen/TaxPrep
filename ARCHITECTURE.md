@@ -37,6 +37,12 @@ Dokumentenseite: Die Tabelle ist ein `st.dataframe` mit Zeilenauswahl; Details u
 `classification/manual.bulk_*`) beziehen sich auf die gewählten Zeilen oder die ganze gefilterte Liste. Die Auswahl gilt nur
 für genau diese Liste (Schlüssel enthält Filter und Zeilen) und wird nach jeder Sammelaktion geleert.
 
+Logos und Mailbilder (`mailimages.py`): Ein Dokument ist ein Mailbild, wenn es eine Bilddatei ist, nur Fundorte vom Typ
+`email_attachment` hat (nie `nas`) und klein oder (bis zu einer höheren Grenze) eingebettet ist (`email_attachments.is_inline`).
+Die Extraktion überspringt diese Bilder (Status `skipped`, Datei wird nicht geöffnet); die Klassifizierung blendet
+für sie Betreff, Absender und Aussteller der Mail aus und stuft sie ohne eigenen Treffer vorläufig als `not_relevant` ein.
+Einstellungen: `mailimg.skip_ocr`, `mailimg.auto`, `mailimg.small_kb`, `mailimg.inline_kb`.
+
 Modulprüfung: `taxdocs.diagnostics` prüft per `importlib`, ob alle in `requirements.txt` geforderten Pakete (u. a. PyMuPDF,
 python-docx, openpyxl) vorhanden sind. Die Startdatei ruft sie bei jedem Start auf und installiert fehlende Pakete nach
 (`pip install -r requirements.txt`); die Oberfläche zeigt Fehlendes als Meldung und sperrt das Lesen, damit keine

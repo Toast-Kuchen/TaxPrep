@@ -59,6 +59,30 @@ def _thresholds(conn) -> None:  # noqa: ANN001
         st.rerun()
 
 
+def _mail_images(conn) -> None:  # noqa: ANN001
+    with st.expander("Logos und Mailbilder (automatisch erkennen)"), st.form("mail_images_form"):
+        st.caption("Ein Bild gilt als Logo oder Mailbild, wenn es nur aus E-Mails stammt (nie auf dem NAS) und klein "
+                   "oder im Mailtext eingebettet ist. Es bekommt keine Texterkennung und wird vorläufig als „vermutlich "
+                   "nicht relevant“ eingestuft, solange sein eigener Dateiname oder Text keinen steuerlichen Hinweis "
+                   "liefert. Betreff und Absender der Mail zählen für das Bild nicht. Alles bleibt korrigierbar.")
+        skip = st.checkbox("Texterkennung für diese Bilder überspringen", value=settings.get_bool(conn, "mailimg.skip_ocr"),
+                           key="mailimg_skip")
+        auto = st.checkbox("Diese Bilder automatisch als „vermutlich nicht relevant“ einstufen",
+                           value=settings.get_bool(conn, "mailimg.auto"), key="mailimg_auto")
+        c = st.columns(2)
+        small = c[0].number_input("Klein: bis KB", 1, 5000, settings.get_int(conn, "mailimg.small_kb"),
+                              key="mailimg_small")
+        inline = c[1].number_input("Im Mailtext eingebettet: bis KB", 1, 20000, settings.get_int(conn, "mailimg.inline_kb"),
+                                key="mailimg_inline")
+        if st.form_submit_button("Mailbild-Einstellungen speichern"):
+            settings.set_value(conn, "mailimg.skip_ocr", "1" if skip else "0")
+            settings.set_value(conn, "mailimg.auto", "1" if auto else "0")
+            settings.set_value(conn, "mailimg.small_kb", int(small))
+            settings.set_value(conn, "mailimg.inline_kb", int(inline))
+            st.success("Gespeichert. Das Überspringen gilt beim nächsten Lesen, die Einstufung nach „Alle neu "
+                       "einstufen“. Schon gelesene Bilder behalten ihren Text.")
+
+
 def _rule_form(conn, rule: rules.Rule | None, categories: list[dict], key: str) -> None:  # noqa: ANN001
     cat_ids = [None, *[c["id"] for c in categories]]
     cat_names = {c["id"]: c["name"] for c in categories}
@@ -103,6 +127,7 @@ def render(conn) -> None:  # noqa: ANN001
         st.success(msg)
     _start_buttons(conn)
     _thresholds(conn)
+    _mail_images(conn)
 
     cats = repo.list_categories(conn)
     all_rules = rules.load_rules(conn, only_enabled=False)

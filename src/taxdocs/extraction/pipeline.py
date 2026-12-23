@@ -9,7 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from .. import config, overrides
+from .. import config, mailimages, overrides
 from .. import settings as cfg
 from ..hashing import sha256_file
 from ..scanner import fs_path
@@ -33,6 +33,7 @@ class ExtractSummary:
     failed: int = 0
     unsupported: int = 0
     ocr_unavailable: int = 0
+    skipped: int = 0
     status: str = "finished"
 
 
@@ -41,8 +42,9 @@ def pending_ids(conn: sqlite3.Connection, mode: str = "pending") -> list[int]:
     if mode == "all":
         sql = "SELECT id FROM documents ORDER BY id"
     elif mode == "retry":
-        sql = ("SELECT id FROM documents WHERE extraction_status IN ('pending','failed','ocr_unavailable') "
-               "OR extractor_version IS NOT ? ORDER BY id")
+        # Übersprungene Logos und Mailbilder nur dann, wenn das Überspringen inzwischen ausgeschaltet ist.
+        states = "'pending','failed','ocr_unavailable'" + ("" if mailimages.Policy.from_db(conn).skip_ocr else ",'skipped'")
+        sql = f"SELECT id FROM documents WHERE extraction_status IN ({states}) OR extractor_version IS NOT ? ORDER BY id"
         return [r[0] for r in conn.execute(sql, (EXTRACTOR_VERSION,))]
     else:
         sql = "SELECT id FROM documents WHERE extraction_status='pending' ORDER BY id"
@@ -103,7 +105,7 @@ def _options(conn: sqlite3.Connection) -> ExtractOptions:
 
 
 def process_document(conn: sqlite3.Connection, document_id: int, opts: ExtractOptions | None = None,
-                     run_id: int | None = None) -> str:
+                     run_id: int | None = None, mail_policy: mailimages.Policy | None = None) -> str:
     """Liest ein Dokument und speichert Text und Metadaten. Gibt den Extraktionsstatus zurück."""
     doc = conn.execute("SELECT id, sha256, file_name, size_bytes FROM documents WHERE id=?", (document_id,)).fetchone()
     if doc is None:
@@ -111,13 +113,18 @@ def process_document(conn: sqlite3.Connection, document_id: int, opts: ExtractOp
     opts = opts or _options(conn)
     limit = cfg.get_int(conn, "extract.max_file_mb") * 1024 * 1024
 
-    path, problem = resolve_file(conn, document_id, doc["sha256"])
-    if path is None:
-        res = ExtractResult(status="failed", error=problem)
-    elif doc["size_bytes"] > limit:
-        res = ExtractResult(status="failed", error="Datei größer als das eingestellte Limit")
+    mail_policy = mail_policy or mailimages.Policy.from_db(conn)
+    if mail_policy.skip_ocr and mailimages.is_mail_image(conn, document_id, mail_policy):
+        # Logo/Signaturbild aus einer E-Mail: spart die Texterkennung, die Datei wird nicht einmal geöffnet.
+        res = ExtractResult(status="skipped", notes=["Logo/Mailbild: Texterkennung übersprungen"])
     else:
-        res = extract_file(path, opts, hint_name=doc["file_name"])
+        path, problem = resolve_file(conn, document_id, doc["sha256"])
+        if path is None:
+            res = ExtractResult(status="failed", error=problem)
+        elif doc["size_bytes"] > limit:
+            res = ExtractResult(status="failed", error="Datei größer als das eingestellte Limit")
+        else:
+            res = extract_file(path, opts, hint_name=doc["file_name"])
 
     ctx = _context(conn, document_id, doc["file_name"])
     md = detect_metadata(res.text, ctx)
@@ -148,6 +155,7 @@ def run_extraction(conn: sqlite3.Connection, mode: str = "pending", ids: list[in
     conn.commit()
     s = ExtractSummary(run_id=int(cur.lastrowid), total=len(todo))
     opts = _options(conn)
+    mail_policy = mailimages.Policy.from_db(conn)
     ocr.clean_tmp(opts.tmp_dir)
     try:
         for doc_id in todo:
@@ -155,7 +163,7 @@ def run_extraction(conn: sqlite3.Connection, mode: str = "pending", ids: list[in
                 s.status = "cancelled"
                 break
             try:
-                status = process_document(conn, doc_id, opts, s.run_id)
+                status = process_document(conn, doc_id, opts, s.run_id, mail_policy)
             except Exception as exc:  # noqa: BLE001 - ein Dokument darf den Lauf nicht beenden
                 conn.rollback()
                 _log_problem(conn, s.run_id, doc_id, "extraction", type(exc).__name__, str(exc))
@@ -166,7 +174,7 @@ def run_extraction(conn: sqlite3.Connection, mode: str = "pending", ids: list[in
             s.done += 1
             if status == "done":
                 s.ok += 1
-            elif status in ("empty", "unsupported", "ocr_unavailable"):
+            elif status in ("empty", "unsupported", "ocr_unavailable", "skipped"):
                 setattr(s, status, getattr(s, status) + 1)
             else:
                 s.failed += 1

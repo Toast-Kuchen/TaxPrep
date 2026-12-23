@@ -20,10 +20,28 @@ jobs:
           $pkg = Join-Path $env:RUNNER_TEMP 'pkg/LocalTaxDocumentManager'
           & (Join-Path $pkg 'runtime/python.exe') (Join-Path $pkg 'scripts/smoke_test_portable.py')
           if ($LASTEXITCODE -ne 0) { throw 'Rauchtest fehlgeschlagen' }
+      - name: Prüfsumme (SHA-256) in der Zusammenfassung des Laufs ausgeben
+        shell: pwsh
+        run: |
+          $zip = Get-Item dist/LocalTaxDocumentManager.zip
+          $hash = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash
+          $mb = [math]::Round($zip.Length / 1MB, 1)
+          $lines = @(
+            '### LocalTaxDocumentManager.zip',
+            '',
+            "Größe: $mb MB",
+            '',
+            "SHA-256: ``$hash``",
+            '',
+            'Prüfen nach dem Download (PowerShell): `Get-FileHash .\LocalTaxDocumentManager.zip -Algorithm SHA256`'
+          )
+          $lines | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          Write-Host "SHA-256: $hash"
+      # archive: false lädt die ZIP unverändert hoch. Ohne das verpackt GitHub sie ein zweites Mal (ZIP in ZIP).
       - uses: actions/upload-artifact@v7
         with:
-          name: LocalTaxDocumentManager
           path: dist/LocalTaxDocumentManager.zip
+          archive: false
           retention-days: 1
       - name: Release veröffentlichen (nur bei Tags)
         if: startsWith(github.ref, 'refs/tags/')

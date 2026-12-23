@@ -1,5 +1,15 @@
 # Changelog
 
+## Unveröffentlicht (Auslieferung des Windows-Pakets)
+
+- Anlass: Chrome blockierte den Download des Pakets als gefährlich (23.12.2026).
+- Der Workflow „Portable Windows-Paket bauen“ lädt die ZIP jetzt mit `archive: false` hoch, also direkt und nicht mehr
+  als ZIP in einer ZIP (upload-artifact v7). Der Name des Artefakts ist jetzt der Dateiname `LocalTaxDocumentManager.zip`.
+- Größe und SHA-256-Prüfsumme der ZIP stehen in der Zusammenfassung des Laufs; README beschreibt die Prüfung und das
+  Vorgehen bei einer Chrome-Warnung.
+- Unverändert: Das Paket ist nicht signiert. Ob Chrome es nun durchlässt, hängt von dessen Ruf-Bewertung ab und lässt
+  sich hier nicht vorab prüfen.
+
 ## 0.3.4 (Dokumentenseite: Klick in die Zeile zeigt das Dokument)
 
 - **Klick irgendwo in eine Zeile** der Tabelle zeigt das Dokument sofort darunter mit allen Details; die Zeile ist gelb

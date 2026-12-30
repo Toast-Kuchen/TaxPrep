@@ -1,6 +1,7 @@
 """Ordnerauswahl für den NAS-Scan: Einlesen, Auswahl, Jahresvorschlag, Scan nur über Ordner, Arbeitsbereich."""
 
 import hashlib
+import os
 from datetime import datetime
 
 import pytest
@@ -225,7 +226,7 @@ def test_missing_selected_folder_is_reported_not_fatal(conn, tree):
     root, _ = tree
     errors = []
     found = list(scanner.iter_files_in(root, ["gibt_es_nicht", "2026"], lambda p, e: errors.append(p)))
-    assert [p.rsplit("/", 1)[-1] for p in found] == ["info26.txt"] and len(errors) == 1
+    assert [os.path.basename(p) for p in found] == ["info26.txt"] and len(errors) == 1
     res = ingest.scan_nas(conn, root, folders=["gibt_es_nicht", "2026"])
     assert res.files_seen == 1 and res.files_error >= 1
 

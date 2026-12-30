@@ -7,7 +7,7 @@ import hashlib
 import pandas as pd
 import streamlit as st
 
-from taxdocs import nasfolders, settings
+from taxdocs import config, db, nasfolders, settings
 
 MAX_ROWS = 1500                      # mehr Zeilen auf einmal macht die Tabelle zäh; Filter und Ebene helfen weiter
 LEVELS = ["alle", 1, 2, 3, 4, 5, 6]
@@ -46,8 +46,14 @@ def _frame(rows: list[dict]) -> pd.DataFrame:
     })
 
 
-def _save_scope_setting(conn) -> None:  # noqa: ANN001
-    settings.set_value(conn, nasfolders.SCOPE_SETTING, "1" if st.session_state["nas_scope_limit"] else "0")
+def _save_scope_setting() -> None:
+    # Eigene Verbindung: Eine beim Zeichnen übergebene Verbindung gehört dem damaligen Thread und darf hier
+    # (anderer Skriptlauf, anderer Thread) nicht benutzt werden.
+    conn = db.open_database(config.db_path())
+    try:
+        settings.set_value(conn, nasfolders.SCOPE_SETTING, "1" if st.session_state["nas_scope_limit"] else "0")
+    finally:
+        conn.close()
 
 
 def render(conn, root: str, busy: bool) -> None:  # noqa: ANN001
@@ -143,6 +149,6 @@ def render(conn, root: str, busy: bool) -> None:  # noqa: ANN001
 
     st.checkbox("Texterkennung, Einstufung und Dokumentenliste auf ausgewählte Ordner beschränken "
                 "(E-Mail-Anhänge zählen immer)", value=nasfolders.scope_enabled(conn), key="nas_scope_limit",
-                on_change=_save_scope_setting, args=(conn,),
+                on_change=_save_scope_setting,
                 help="Schon erfasste Dokumente aus nicht ausgewählten Ordnern bleiben unverändert gespeichert, "
                      "werden aber nicht gelesen oder eingestuft und in der Dokumentenliste standardmäßig ausgeblendet.")

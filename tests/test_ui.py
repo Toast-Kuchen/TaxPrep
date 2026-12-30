@@ -391,6 +391,17 @@ def test_scope_switch_and_other_root_do_not_hide_documents(app, tmp_path):
         conn, __import__("taxdocs.repository", fromlist=["x"]).DocumentFilter(in_scope=True))] == ["a.txt"]
     app.selectbox(key="doc_scope").select(False).run()
     _no_exception(app)
+    # Dashboard und manuelle Prüfung zeigen nur die Auswahl (ein Dokument liegt außerhalb)
+    conn.execute("UPDATE documents SET classification_status='potential'")
+    conn.commit()
+    app.sidebar.radio[0].set_value("Dashboard").run()
+    _no_exception(app)
+    assert next(m for m in app.metric if m.label == "Erfasste Dokumente").value == "1"
+    assert any("1 von 2 erfassten Dokumenten" in c.value for c in app.caption)
+    app.sidebar.radio[0].set_value("Manuelle Prüfung").run()
+    _no_exception(app)
+    assert any("Ordnerauswahl aktiv" in c.value for c in app.caption)
+    assert app.selectbox(key="queue_kind").options[0] == "Potenziell relevant (1)"
     app.sidebar.radio[0].set_value("Datenquellen").run()
     app.checkbox(key="nas_scope_limit").uncheck().run()
     assert settings.get_bool(conn, nasfolders.SCOPE_SETTING) is False

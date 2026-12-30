@@ -141,6 +141,6 @@ danach als `cancelled` in `scan_runs`; bereits erfasste Daten bleiben bestehen.
   (`scanner.iter_files_in`, `ingest.scan_nas(folders=…)`); ein Haken nimmt in der Oberfläche standardmäßig die
   Unterordner mit. Der Jahresvorschlag nimmt alle Ordner, in deren Pfad die Jahreszahl als eigene Zahl vorkommt. Der
   „Arbeitsbereich“ (`nasfolders.scope_document_ids`: alle E-Mail-Anhänge plus Dokumente mit einem Fundort in einem
-  ausgewählten Ordner) begrenzt Texterkennung, Einstufung und die Standardansicht der Dokumentenliste
-  (`DocumentFilter.in_scope` über die temporäre Tabelle `scope_documents`). Er ist nur aktiv, wenn für den
+  ausgewählten Ordner) begrenzt Texterkennung, Einstufung, die Standardansicht der Dokumentenliste, die Prüfwarteschlangen
+  und die Dokumentzahlen im Dashboard (überall über die temporäre Tabelle `scope_documents`). Er ist nur aktiv, wenn für den
   gespeicherten NAS-Pfad eine Struktur eingelesen ist und der Schalter `nas.scope_limit` an ist; nichts wird gelöscht.

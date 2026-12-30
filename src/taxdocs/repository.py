@@ -26,22 +26,41 @@ def set_setting(conn: sqlite3.Connection, key: str, value: str) -> None:
     conn.commit()
 
 
-def dashboard_stats(conn: sqlite3.Connection) -> dict[str, int]:
+_IN_SCOPE = " IN (SELECT document_id FROM temp.scope_documents)"
+
+
+def _scope_clause(conn: sqlite3.Connection, in_scope: bool, column: str = "d.id") -> str:
+    """Zusatzbedingung „nur Arbeitsbereich“ (beginnt mit AND) oder leer; füllt dafür die temporäre Tabelle."""
+    if not in_scope:
+        return ""
+    from . import nasfolders  # erst hier, weil nasfolders selbst dieses Modul benutzt
+
+    nasfolders.refresh_scope_table(conn)
+    return f" AND {column}{_IN_SCOPE}"
+
+
+def dashboard_stats(conn: sqlite3.Connection, in_scope: bool = False) -> dict[str, int]:
+    """Kennzahlen. ``in_scope``: Dokumentzahlen nur für den Arbeitsbereich (E-Mails und Scanfehler zählen immer alle)."""
+    doc = _scope_clause(conn, in_scope, "id")
+    did = f" AND d.id{_IN_SCOPE}" if in_scope else ""
+    loc = f" AND document_id{_IN_SCOPE}" if in_scope else ""
+
     def one(sql: str) -> int:
         return int(conn.execute(sql).fetchone()[0])
 
     return {
-        "documents": one("SELECT COUNT(*) FROM documents"),
-        "relevant": one("SELECT COUNT(*) FROM documents WHERE classification_status='relevant'"),
-        "to_review": one("SELECT COUNT(*) FROM documents WHERE classification_status IN ('potential','unclassified')"),
-        "not_relevant": one("SELECT COUNT(*) FROM documents WHERE classification_status='not_relevant'"),
+        "documents": one(f"SELECT COUNT(*) FROM documents WHERE 1{doc}"),
+        "relevant": one(f"SELECT COUNT(*) FROM documents WHERE classification_status='relevant'{doc}"),
+        "to_review": one("SELECT COUNT(*) FROM documents WHERE classification_status IN ('potential','unclassified')"
+                         + doc),
+        "not_relevant": one(f"SELECT COUNT(*) FROM documents WHERE classification_status='not_relevant'{doc}"),
         "duplicates": one(
-            "SELECT COUNT(*) FROM (SELECT document_id FROM document_locations GROUP BY document_id "
-            "HAVING COUNT(*) > 1)"),
+            f"SELECT COUNT(*) FROM (SELECT document_id FROM document_locations WHERE 1{loc} "
+            "GROUP BY document_id HAVING COUNT(*) > 1)"),
         "no_property": one(
             "SELECT COUNT(*) FROM documents d JOIN document_tax_assignments a ON a.document_id=d.id "
             "JOIN tax_categories c ON c.id=a.category_id "
-            "WHERE c.area='vermietung' AND a.property_id IS NULL"),
+            f"WHERE c.area='vermietung' AND a.property_id IS NULL{did}"),
         "emails": one("SELECT COUNT(*) FROM emails"),
         "duplicate_emails": one("SELECT COUNT(*) FROM emails WHERE duplicate_of_email_id IS NOT NULL"),
         "errors": one("SELECT COUNT(*) FROM scan_errors"),
@@ -134,7 +153,7 @@ def _where(f: DocumentFilter) -> tuple[list[str], list[Any]]:
             raise ValueError(f"Unbekannte Quelle: {f.source!r}")
         where.append(f"({_SOURCE_SQL[f.source]})")
     if f.in_scope:
-        where.append("d.id IN (SELECT document_id FROM temp.scope_documents)")
+        where.append("d.id" + _IN_SCOPE)
     if f.reviewed is not None:
         where.append("d.manually_reviewed=?")
         params.append(1 if f.reviewed else 0)
@@ -202,9 +221,10 @@ def document_kinds(conn: sqlite3.Connection) -> list[str]:
         "SELECT DISTINCT document_kind FROM documents WHERE document_kind IS NOT NULL ORDER BY 1")]
 
 
-def extraction_stats(conn: sqlite3.Connection) -> dict[str, int]:
+def extraction_stats(conn: sqlite3.Connection, in_scope: bool = False) -> dict[str, int]:
     out = {k: 0 for k in EXTRACTION_LABELS}
-    for r in conn.execute("SELECT extraction_status, COUNT(*) AS n FROM documents GROUP BY 1"):
+    clause = _scope_clause(conn, in_scope, "id")
+    for r in conn.execute(f"SELECT extraction_status, COUNT(*) AS n FROM documents WHERE 1{clause} GROUP BY 1"):
         out[r["extraction_status"]] = r["n"]
     return out
 
@@ -271,18 +291,21 @@ def list_categories(conn: sqlite3.Connection) -> list[dict[str, Any]]:
         "SELECT id, code, name, area, review_hint, always_review FROM tax_categories ORDER BY area DESC, sort_order, id")]
 
 
-def queue_counts(conn: sqlite3.Connection) -> dict[str, int]:
-    return {k: int(conn.execute(f"SELECT COUNT(*) FROM documents d WHERE d.manually_reviewed=0 AND {w}").fetchone()[0])
+def queue_counts(conn: sqlite3.Connection, in_scope: bool = False) -> dict[str, int]:
+    clause = _scope_clause(conn, in_scope)
+    return {k: int(conn.execute(
+        f"SELECT COUNT(*) FROM documents d WHERE d.manually_reviewed=0 AND {w}{clause}").fetchone()[0])
             for k, w in _QUEUE_SQL.items()}
 
 
-def review_queue(conn: sqlite3.Connection, kind: str, limit: int = 200) -> list[dict[str, Any]]:
+def review_queue(conn: sqlite3.Connection, kind: str, limit: int = 200,
+                 in_scope: bool = False) -> list[dict[str, Any]]:
     """Noch nicht manuell geprüfte Dokumente der gewählten Warteschlange, die ältesten zuerst."""
     if kind not in _QUEUE_SQL:
         return []
     sql = ("SELECT d.id, d.file_name, d.classification_status, d.review_flags, d.document_date, d.issuer, "
            "d.document_kind FROM documents d "
-           f"WHERE d.manually_reviewed=0 AND {_QUEUE_SQL[kind]} ORDER BY d.id LIMIT ?")
+           f"WHERE d.manually_reviewed=0 AND {_QUEUE_SQL[kind]}{_scope_clause(conn, in_scope)} ORDER BY d.id LIMIT ?")
     return [dict(r) for r in conn.execute(sql, (limit,))]
 
 

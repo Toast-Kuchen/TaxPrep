@@ -37,7 +37,8 @@ wo der letzte aufgehört hat.
 - **„NAS-Scan starten“** liest dann nur die Dateien direkt in den ausgewählten Ordnern. Nach neuen Ordnern auf dem NAS
   „Ordnerstruktur neu einlesen“; neue Ordner sind nie von selbst ausgewählt.
 - Solange die Auswahl gilt (Schalter darunter), lesen und stufen die Schritte 2 und 4 nur Dokumente aus ausgewählten
-  Ordnern und alle E-Mail-Anhänge ein, und die Dokumentenseite zeigt standardmäßig nur diese. Schon Erfasstes aus
+  Ordnern und alle E-Mail-Anhänge ein. Die Dokumentenseite (standardmäßig), „Manuelle Prüfung“ und die
+  Dokumentzahlen im Dashboard zeigen ebenfalls nur diese. Schon Erfasstes aus
   anderen Ordnern bleibt gespeichert und wird nicht gelöscht; im Feld „Ordnerauswahl“ der Dokumentenseite siehst du es
   mit „alle erfassten Dokumente“ trotzdem.
 

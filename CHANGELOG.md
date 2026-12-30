@@ -24,7 +24,9 @@
   **und alle E-Mail-Anhänge**. Die Dokumentenübersicht zeigt standardmäßig ebenfalls nur diese (Auswahlfeld
   „Ordnerauswahl“, umschaltbar auf „alle erfassten Dokumente“). Früher erfasste Dokumente aus nicht ausgewählten
   Ordnern bleiben unverändert in der Datenbank und werden nicht gelöscht; ein Dokument, das an mehreren Orten liegt,
-  zählt, sobald einer davon ausgewählt ist.
+  zählt, sobald einer davon ausgewählt ist. Auch **„Manuelle Prüfung“** (Warteschlangen und Sammelaktionen) und die
+  Dokumentzahlen im **Dashboard** folgen diesem Schalter, sodass alte Jahrgänge dort nicht mehr auftauchen
+  (E-Mails und Scanfehler werden weiter vollständig gezählt).
 - Systemordner von NAS und Windows (`@eaDir`, `#recycle`, `$RECYCLE.BIN`, `System Volume Information` u. a.) werden
   weder gezählt noch gescannt, auch nicht im Scan über den ganzen Startpfad.
 - Technik: Migration `0005_nas_folders.sql` (Tabelle `nas_folders`), Modul `taxdocs/nasfolders.py`,

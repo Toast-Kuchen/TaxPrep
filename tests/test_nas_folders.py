@@ -9,7 +9,7 @@ import pytest
 from taxdocs import config, ingest, jobs, nasfolders, scanner, settings
 from taxdocs import repository as repo
 from taxdocs.extraction.pipeline import run_extraction
-from tests.helpers import INVOICE_LINES, PDF_BYTES, make_year_tree, text_pdf
+from tests.helpers import INVOICE_LINES, PDF_BYTES, add_document, make_year_tree, text_pdf
 
 
 def snapshot(root):
@@ -349,3 +349,26 @@ def test_extraction_without_scope_is_unchanged(conn, tree):
     ingest.scan_nas(conn, root)
     res = run_extraction(conn)
     assert res.total == 8
+
+
+def test_review_queue_and_dashboard_follow_the_scope(conn, tree):
+    root, _ = tree
+    before = snapshot(root)
+    nasfolders.read_structure(conn, str(root))
+    repo.set_setting(conn, "nas_path", str(root))
+    nasfolders.suggest_year(conn, str(root), 2026)
+    new = add_document(conn, "neu.txt", nas_path=str(root / "2026" / "neu.txt"), classification_status="potential")
+    old = add_document(conn, "alt.txt", nas_path=str(root / "2024" / "alt.txt"), classification_status="potential",
+                       extraction_status="pending")
+    mail = add_document(conn, "anhang.pdf", classification_status="potential")
+    conn.commit()
+
+    assert [d["id"] for d in repo.review_queue(conn, "potential", in_scope=True)] == [new, mail]
+    assert repo.queue_counts(conn, in_scope=True)["potential"] == 2
+    s = repo.dashboard_stats(conn, in_scope=True)
+    assert (s["documents"], s["to_review"]) == (2, 2)
+    assert repo.extraction_stats(conn, in_scope=True)["pending"] == 0
+    # ohne Einschränkung bleibt alles sichtbar, nichts wurde gelöscht
+    assert [d["id"] for d in repo.review_queue(conn, "potential")] == [new, old, mail]
+    assert repo.dashboard_stats(conn)["documents"] == 3
+    assert snapshot(root) == before

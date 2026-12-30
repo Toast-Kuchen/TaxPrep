@@ -5,7 +5,7 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from taxdocs import jobs, settings
+from taxdocs import jobs, nasfolders, settings
 from taxdocs import repository as repo
 from taxdocs.classification import rules
 from taxdocs.classification.rules import InvalidRule
@@ -24,7 +24,9 @@ THRESHOLDS = [
 
 def _start_buttons(conn) -> None:  # noqa: ANN001
     busy = jobs.manager.running()
-    pending = len(__import__("taxdocs.classification.engine", fromlist=["pending_ids"]).pending_ids(conn, "pending"))
+    from taxdocs.classification import engine
+
+    pending = len(nasfolders.restrict_to_scope(conn, engine.pending_ids(conn, "pending")))
     c = st.columns(2)
     if c[0].button(f"Noch nicht eingestufte Dokumente einstufen ({pending})", type="primary",
                    disabled=busy or pending == 0, key="cls_start_pending"):

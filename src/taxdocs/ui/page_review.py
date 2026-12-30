@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import streamlit as st
 
+from taxdocs import nasfolders
 from taxdocs import repository as repo
 from taxdocs.classification import manual as man
 from taxdocs.classification.properties import list_properties
@@ -58,14 +59,18 @@ def render(conn) -> None:  # noqa: ANN001
     flash = st.session_state.pop("flash_review", None)
     if flash:
         getattr(st, flash[0])(flash[1])
-    counts = repo.queue_counts(conn)
+    in_scope = nasfolders.scope_root(conn) is not None
+    if in_scope:
+        st.caption("Ordnerauswahl aktiv: nur Dokumente aus ausgewählten NAS-Ordnern und E-Mail-Anhänge. "
+                   "Abschalten unter „Datenquellen“.")
+    counts = repo.queue_counts(conn, in_scope=in_scope)
     if not any(counts.values()):
         st.info("Nichts zu prüfen. Starte unter „Datenquellen“ die Klassifizierung, sobald Dokumente gelesen sind.")
         return
     kinds = list(repo.QUEUE_KINDS)
     kind = st.selectbox("Warteschlange", kinds, key="queue_kind",
                         format_func=lambda k: f"{repo.QUEUE_KINDS[k]} ({counts[k]})")
-    queue = repo.review_queue(conn, kind)
+    queue = repo.review_queue(conn, kind, in_scope=in_scope)
     if not queue:
         st.success("In dieser Warteschlange ist alles geprüft.")
         return

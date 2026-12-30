@@ -428,7 +428,7 @@ def run_classification(conn: sqlite3.Connection, mode: str = "pending", ids: lis
     th = Thresholds.from_db(conn)
     mail_policy = mailimages.Policy.from_db(conn)
     prop_names = {p["id"]: p["name"] for p in props.list_properties(conn)}
-    if mode == "all" and ids is None:
+    if mode == "all":
         s.skipped_manual = conn.execute("SELECT COUNT(*) FROM documents WHERE manually_reviewed=1").fetchone()[0]
     try:
         for doc_id in todo:

@@ -12,6 +12,9 @@ def result_text(job: Job) -> str:
     if kind == "nas":
         return (f"Fertig: {r['files_seen']} Dateien · neu {r['files_new']} · Duplikate {r['files_duplicate']} · "
                 f"unverändert {r['files_unchanged']} · Fehler {r['files_error']}")
+    if kind == "folders":
+        return (f"Fertig: {r['folders']} Ordner mit {r['files']} Dateien gelesen · neu {r['new_folders']} · "
+                f"nicht mehr vorhanden {r['removed_folders']} · Lesefehler {r['errors']}")
     if kind == "mbox":
         return (f"Fertig: {r['mails_seen']} E-Mails · neu {r['mails_new']} · doppelt {r['mails_duplicate']} · "
                 f"Anhänge {r['files_seen']} (neue Dokumente {r['files_new']}, bekannt {r['files_duplicate']}) · "

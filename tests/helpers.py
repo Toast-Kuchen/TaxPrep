@@ -27,6 +27,27 @@ def make_tree(root: Path) -> dict[str, Path]:
     return files
 
 
+def make_year_tree(root):
+    """Erfundene Ordner: mehrere Jahre, Unterordner, ein Ordner ohne Jahr, Systemordner, Dateien im Startordner."""
+    for rel in ("2024/Rechnungen", "2025/Rechnungen", "2026/Rechnungen", "2026/Versand/Lieferschein",
+                "Belege 2026", "Allgemein/Verträge", "@eaDir/2026"):
+        (root / rel).mkdir(parents=True)
+    files = {
+        "root": root / "start.txt",
+        "y24": root / "2024" / "Rechnungen" / "a24.txt",
+        "y25": root / "2025" / "Rechnungen" / "a25.txt",
+        "y26": root / "2026" / "info26.txt",
+        "y26r": root / "2026" / "Rechnungen" / "a26.txt",
+        "y26v": root / "2026" / "Versand" / "Lieferschein" / "l26.txt",
+        "b26": root / "Belege 2026" / "b26.txt",
+        "allg": root / "Allgemein" / "Verträge" / "v.txt",
+        "sys": root / "@eaDir" / "2026" / "thumb.txt",
+    }
+    for key, path in files.items():
+        path.write_text(f"Inhalt {key}", encoding="utf-8")
+    return files
+
+
 def build_message(subject: str, attachments: list[tuple[str, bytes, str, str]] = (), body: str = "Hallo\nFrom nobody") -> EmailMessage:
     m = EmailMessage()
     m["From"] = "Hausverwaltung <info@hv.example>"

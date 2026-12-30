@@ -55,8 +55,11 @@ Windows SmartScreen kann bei der heruntergeladenen `.bat` warnen: „Weitere Inf
 
 - **Starten:** `Start_Steuerdokumente.bat` (optional einmal `Desktop_Verknuepfung_erstellen.bat` ausführen).
 - **Beenden:** in der Anwendung links **„Anwendung beenden“** klicken oder das schwarze Konsolenfenster schließen.
-- **Datenquellen:** NAS-Startpfad wählen (z. B. `Z:\Dokumente`) und „NAS-Scan starten“. MBOX-Datei wählen und
-  „MBOX einlesen“. Erneute Scans sind inkrementell; unveränderte Dateien werden nicht neu gehasht.
+- **Datenquellen:** NAS-Startpfad wählen (z. B. `Z:\Dokumente`). Bei einem großen Archiv zuerst **„Ordnerstruktur
+  einlesen“** (listet nur die Ordner auf), dann Ordner auswählen (Haken, „Alle auswählen / abwählen“, Vorschlag „Nur
+  dieses Jahr auswählen“) und „NAS-Scan starten“: gescannt werden nur die Dateien in den ausgewählten Ordnern. Weitere
+  Ordner oder Jahre lassen sich später dazunehmen. MBOX-Datei wählen und „MBOX einlesen“. Erneute Scans sind
+  inkrementell; unveränderte Dateien werden nicht neu gehasht.
 - **Texterkennung:** unter „Datenquellen“ Schritt 3: „Offene Dokumente lesen“. Läuft im Hintergrund, mit Fortschritt
   und Abbrechen (bereits Gelesenes bleibt). Gescannte PDFs und Bilder werden per OCR gelesen (je Seite einige
   Sekunden; große Archive brauchen entsprechend Zeit). „Fehlgeschlagene erneut versuchen“ wiederholt nur Problemfälle,

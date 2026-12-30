@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import config, db, ingest
+from . import config, db, ingest, nasfolders
 from .classification import engine
 from .extraction import pipeline
 
@@ -116,13 +116,24 @@ manager = JobManager()
 # ------------------------------------------------------------------ fertige Aufträge
 
 
-def start_nas_scan(path: str, db_file: str | Path | None = None) -> bool:
+def start_nas_scan(path: str, db_file: str | Path | None = None, folders: list[str] | None = None) -> bool:
+    """Scannt das NAS. Mit ``folders`` (relative Ordnerpfade) nur die Dateien direkt in diesen Ordnern."""
     def worker(conn, progress, cancel):  # noqa: ANN001
         res = ingest.scan_nas(conn, path, progress=lambda _k, n: progress(n, 0, f"{n} Dateien geprüft"),
-                              cancel=cancel)
+                              cancel=cancel, folders=folders)
         return {**res.__dict__, "kind": "nas"}
 
-    return manager.start("nas", "NAS-Scan", worker, db_file)
+    label = "NAS-Scan" if folders is None else f"NAS-Scan ({len(folders)} Ordner)"
+    return manager.start("nas", label, worker, db_file)
+
+
+def start_folder_read(path: str, db_file: str | Path | None = None) -> bool:
+    """Liest die Ordnerstruktur ein (nur Verzeichnislisting, keine Dateien)."""
+    def worker(conn, progress, cancel):  # noqa: ANN001
+        res = nasfolders.read_structure(conn, path, progress=progress, cancel=cancel)
+        return {**res.__dict__, "kind": "folders"}
+
+    return manager.start("folders", "Ordnerstruktur einlesen", worker, db_file)
 
 
 def start_mbox_import(path: str, db_file: str | Path | None = None) -> bool:
@@ -135,8 +146,10 @@ def start_mbox_import(path: str, db_file: str | Path | None = None) -> bool:
 
 
 def start_extraction(mode: str = "pending", db_file: str | Path | None = None) -> bool:
+    """Liest Dokumente. Ist eine Ordnerauswahl aktiv, nur die aus ausgewählten Ordnern (E-Mail-Anhänge immer)."""
     def worker(conn, progress, cancel):  # noqa: ANN001
-        res = pipeline.run_extraction(conn, mode=mode, progress=progress, cancel=cancel)
+        ids = nasfolders.restrict_to_scope(conn, pipeline.pending_ids(conn, mode))
+        res = pipeline.run_extraction(conn, mode=mode, ids=ids, progress=progress, cancel=cancel)
         return {**res.__dict__, "kind": "extract"}
 
     return manager.start("extract", "Texterkennung", worker, db_file)
@@ -145,7 +158,8 @@ def start_extraction(mode: str = "pending", db_file: str | Path | None = None) -
 def start_classification(mode: str = "pending", db_file: str | Path | None = None) -> bool:
     """``pending``: noch nicht eingestufte Dokumente; ``all``: alle nicht manuell geprüften neu einstufen."""
     def worker(conn, progress, cancel):  # noqa: ANN001
-        res = engine.run_classification(conn, mode=mode, progress=progress, cancel=cancel)
+        ids = nasfolders.restrict_to_scope(conn, engine.pending_ids(conn, mode))
+        res = engine.run_classification(conn, mode=mode, ids=ids, progress=progress, cancel=cancel)
         return {**res.__dict__, "kind": "classify"}
 
     return manager.start("classify", "Klassifizierung", worker, db_file)

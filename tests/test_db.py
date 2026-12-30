@@ -61,7 +61,8 @@ def test_upgrade_from_version_3_keeps_data_and_adds_classification_schema(tmp_pa
     c.execute("INSERT INTO document_tax_assignments(document_id, tax_year, category_id, property_id, source) "
               "VALUES (1, 2023, 1, 1, 'manual')")
     c.commit()
-    assert db.migrate(c) == ["0004_classification"]
+    assert db.migrate(c) == [f.stem for f in sorted(db.MIGRATIONS_DIR.glob("*.sql"))][3:]
+    assert db.migrate(c) == []                       # zweiter Lauf ändert nichts
     doc = c.execute("SELECT classification_status, classified_at, review_flags FROM documents").fetchone()
     assert tuple(doc) == ("potential", None, None)
     a = c.execute("SELECT tax_year, source, category_confidence FROM document_tax_assignments").fetchone()
@@ -69,4 +70,21 @@ def test_upgrade_from_version_3_keeps_data_and_adds_classification_schema(tmp_pa
     assert c.execute("SELECT active FROM properties").fetchone()[0] == 1
     review = {r["code"] for r in c.execute("SELECT code FROM tax_categories WHERE always_review=1")}
     assert review == {"vv_anschaffung_herstellung", "vv_abschreibung"}
+    c.close()
+
+
+def test_upgrade_from_version_4_adds_folder_table_and_keeps_data(tmp_path):
+    """Stand 0004 mit Dokumenten und Einstellungen wird um die Ordnerauswahl erweitert, ohne etwas zu verändern."""
+    c = db.connect(tmp_path / "alt4.db")
+    c.execute("CREATE TABLE schema_migrations (version TEXT PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT (datetime('now')))")
+    for name in ("0001_initial", "0002_email_duplicates", "0003_extraction", "0004_classification"):
+        c.executescript((db.MIGRATIONS_DIR / f"{name}.sql").read_text(encoding="utf-8"))
+        c.execute("INSERT INTO schema_migrations(version) VALUES (?)", (name,))
+    c.execute("INSERT INTO documents(sha256, file_name, file_type, size_bytes) VALUES ('abc', 'a.pdf', 'pdf', 1)")
+    c.execute("INSERT INTO application_settings(key, value) VALUES ('nas_path', '/beispiel')")
+    c.commit()
+    assert db.migrate(c) == ["0005_nas_folders"]
+    assert c.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 1
+    assert c.execute("SELECT value FROM application_settings WHERE key='nas_path'").fetchone()[0] == "/beispiel"
+    assert c.execute("SELECT COUNT(*) FROM nas_folders").fetchone()[0] == 0
     c.close()

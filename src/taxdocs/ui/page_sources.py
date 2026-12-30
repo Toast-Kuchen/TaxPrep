@@ -7,10 +7,10 @@ import os
 import pandas as pd
 import streamlit as st
 
-from taxdocs import config, diagnostics, dialogs, jobs
+from taxdocs import config, diagnostics, dialogs, jobs, nasfolders
 from taxdocs import repository as repo
-from taxdocs.extraction import ocr
-from taxdocs.ui import panel_jobs
+from taxdocs.extraction import ocr, pipeline
+from taxdocs.ui import panel_folders, panel_jobs
 
 
 def _pick_nas() -> None:
@@ -39,15 +39,43 @@ def render(conn) -> None:  # noqa: ANN001
     st.subheader("1. NAS-Verzeichnis")
     st.text_input("Startpfad (z. B. Z:\\Dokumente)", key="nas_path")
     st.button("Ordner auswählen …", on_click=_pick_nas)
-    if st.button("NAS-Scan starten", type="primary", disabled=busy):
-        path = st.session_state["nas_path"].strip()
-        if not path:
+    nas_path = st.session_state["nas_path"].strip()
+    root = nasfolders.normalize_root(nas_path)
+    structure = nasfolders.has_structure(conn, root)
+    if st.button("Ordnerstruktur neu einlesen" if structure else "Ordnerstruktur einlesen", key="nas_read_folders",
+                 disabled=busy):
+        if not nas_path:
             st.error("Bitte einen Pfad angeben.")
-        elif not os.path.isdir(path):
+        elif not os.path.isdir(nas_path):
             st.error("Der angegebene NAS-Pfad existiert nicht oder ist kein Verzeichnis.")
         else:
-            repo.set_setting(conn, "nas_path", path)
-            jobs.start_nas_scan(path)
+            repo.set_setting(conn, "nas_path", nas_path)
+            jobs.start_folder_read(nas_path)
+            st.rerun()
+    folders: list[str] | None = None
+    if structure:
+        if repo.get_setting(conn, "nas_path") != nas_path:
+            repo.set_setting(conn, "nas_path", nas_path)     # Arbeitsbereich und Ordnerauswahl gehören zum selben Pfad
+        folders = nasfolders.selected_folders(conn, root)
+        panel_folders.render(conn, root, busy)
+        if folders:
+            st.caption(f"„NAS-Scan starten“ liest die Dateien direkt in den {len(folders)} ausgewählten Ordnern. "
+                       "Bereits erfasste Dateien werden nur neu geprüft, wenn sie sich geändert haben.")
+        else:
+            st.warning("Es ist kein Ordner ausgewählt. Wähle Ordner aus (z. B. „Nur dieses Jahr auswählen“), "
+                       "dann kann der Scan starten.")
+    else:
+        st.info("Ohne eingelesene Ordnerstruktur scannt „NAS-Scan starten“ den ganzen Startpfad mit allen "
+                "Unterordnern. Bei einem großen Archiv zuerst „Ordnerstruktur einlesen“: Das listet nur die Ordner "
+                "auf (keine Dateien lesen) und lässt dich auswählen, womit du anfängst.")
+    if st.button("NAS-Scan starten", type="primary", disabled=busy or (structure and not folders)):
+        if not nas_path:
+            st.error("Bitte einen Pfad angeben.")
+        elif not os.path.isdir(nas_path):
+            st.error("Der angegebene NAS-Pfad existiert nicht oder ist kein Verzeichnis.")
+        else:
+            repo.set_setting(conn, "nas_path", nas_path)
+            jobs.start_nas_scan(nas_path, folders=folders if structure else None)
             st.rerun()
 
     st.subheader("2. Gmail-MBOX")
@@ -66,6 +94,13 @@ def render(conn) -> None:  # noqa: ANN001
 
     st.subheader("3. Texterkennung und Metadaten")
     stats = repo.extraction_stats(conn)
+    scope = nasfolders.scope_document_ids(conn)            # None = keine Einschränkung durch die Ordnerauswahl
+    pending_read = stats["pending"]
+    if scope is not None:
+        pending_read = sum(1 for i in pipeline.pending_ids(conn, "pending") if i in scope)
+        st.info(f"Ordnerauswahl aktiv: Gelesen und eingestuft werden nur Dokumente aus ausgewählten Ordnern und alle "
+                f"E-Mail-Anhänge. Offen in dieser Auswahl: {pending_read} von {stats['pending']} noch nicht gelesenen "
+                "Dokumenten. Abschalten unter „1. NAS-Verzeichnis“.")
     cols = st.columns(4)
     cols[0].metric("Noch nicht gelesen", stats["pending"])
     cols[1].metric("Text erkannt", stats["done"])
@@ -84,7 +119,7 @@ def render(conn) -> None:  # noqa: ANN001
                    "als „Lesefehler“ markiert.")
     c = st.columns(3)
     if c[0].button("Offene Dokumente lesen", type="primary",
-                   disabled=busy or modules_missing or stats["pending"] == 0):
+                   disabled=busy or modules_missing or pending_read == 0):
         jobs.start_extraction("pending")
         st.rerun()
     if c[1].button("Fehlgeschlagene erneut versuchen",
@@ -101,7 +136,7 @@ def render(conn) -> None:  # noqa: ANN001
     st.subheader("4. Klassifizierung")
     from taxdocs.classification import engine
 
-    n_pending = len(engine.pending_ids(conn, "pending"))
+    n_pending = len(nasfolders.restrict_to_scope(conn, engine.pending_ids(conn, "pending")))
     st.caption("Stuft gelesene Dokumente regelbasiert ein (Kategorie, Immobilie, Steuerjahr). Regeln, Schwellenwerte und "
                "Immobilien findest du unter „Regeln“ und „Immobilien“.")
     if st.button(f"Noch nicht eingestufte Dokumente einstufen ({n_pending})", type="primary",

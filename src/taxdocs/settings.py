@@ -17,6 +17,8 @@ DEFAULTS: dict[str, str] = {
     "mailimg.auto": "1",             # ohne eigenen steuerlichen Hinweis vorläufig „vermutlich nicht relevant“
     "mailimg.small_kb": "50",        # kleine Bilder bis zu dieser Größe
     "mailimg.inline_kb": "300",      # im Mailtext eingebettete Bilder bis zu dieser Größe
+    # NAS-Ordnerauswahl: Lesen und Einstufen nur für Dokumente aus ausgewählten Ordnern (E-Mail-Anhänge zählen immer)
+    "nas.scope_limit": "1",
     # Klassifizierung (Phase 3)
     "cls.threshold_relevant": "0.75",
     "cls.threshold_potential": "0.35",

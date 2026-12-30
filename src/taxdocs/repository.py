@@ -70,6 +70,7 @@ class DocumentFilter:
     mail_images_max_kb: int | None = None
     only_inline: bool = False        # zusätzlich: im Mailtext eingebettet (Content-ID oder inline)
     source: str = ""                 # Herkunft, Schlüssel aus SOURCE_LABELS; leer = alle
+    in_scope: bool = False           # nur Dokumente aus den ausgewählten NAS-Ordnern (und E-Mail-Anhänge)
 
 
 # Herkunft eines Dokuments: Fundorte im NAS und/oder als E-Mail-Anhang (dasselbe Dokument kann an beiden liegen).
@@ -132,6 +133,8 @@ def _where(f: DocumentFilter) -> tuple[list[str], list[Any]]:
         if f.source not in _SOURCE_SQL:
             raise ValueError(f"Unbekannte Quelle: {f.source!r}")
         where.append(f"({_SOURCE_SQL[f.source]})")
+    if f.in_scope:
+        where.append("d.id IN (SELECT document_id FROM temp.scope_documents)")
     if f.reviewed is not None:
         where.append("d.manually_reviewed=?")
         params.append(1 if f.reviewed else 0)
@@ -163,6 +166,10 @@ def list_documents(conn: sqlite3.Connection, flt: DocumentFilter | None = None,
                    limit: int | None = None) -> list[dict[str, Any]]:
     """Alle passenden Dokumente, neueste zuerst. Ohne ``limit`` gibt es keine Obergrenze."""
     flt = flt or DocumentFilter()
+    if flt.in_scope:
+        from . import nasfolders  # erst hier, weil nasfolders selbst dieses Modul benutzt
+
+        nasfolders.refresh_scope_table(conn)
     where, params = _where(flt)
     having = "HAVING COUNT(l.id) > 1" if flt.only_duplicates else ""
     sql = (

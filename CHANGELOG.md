@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.3.6 (Datenquellen: Ordnerauswahl für den NAS-Scan)
+
+- Anlass: Bei einem NAS-Archiv über viele Jahre ist ein Scan über den ganzen Startordner nicht handhabbar.
+- **„Ordnerstruktur einlesen“** (Datenquellen, Schritt 1): listet alle Ordner unterhalb des Startpfads samt der Zahl der
+  Dateien auf. Es werden nur Ordner gezählt, keine Datei geöffnet oder gelesen; das geht auch bei großen Archiven
+  schnell. Ergebnis und Auswahl stehen in der lokalen Datenbank. **„Neu einlesen“** übernimmt Änderungen auf dem NAS:
+  die Auswahl bleibt, neue Ordner sind nie von selbst ausgewählt, verschwundene Ordner werden entfernt.
+- **Auswahl:** Tabelle mit Haken je Ordner (eingerückt, mit Dateizahl im Ordner und samt Unterordnern, erkannter
+  Jahreszahl und Pfad), **„Alle auswählen“** und **„Alle abwählen“**, Filter „Ordner enthält“, Anzeige „nur
+  ausgewählte / nur nicht ausgewählte“ und „Bis Ebene“, **„Angezeigte auswählen / abwählen“**. Ein Haken nimmt
+  standardmäßig alle Unterordner mit (abschaltbar). Jede Änderung wird sofort gespeichert.
+- **Vorschlag „Jahr“:** Ordner, in deren Pfad ein Jahr als eigene Zahl steht („2026“, „Belege 2026“), samt Unterordnern.
+  „Nur dieses Jahr auswählen“ ersetzt die Auswahl, „Dieses Jahr dazunehmen“ ergänzt sie, sodass man mit dem laufenden
+  Jahr beginnt und später Jahr für Jahr weitere Ordner hinzufügt. Voreingestellt ist das laufende Jahr, sonst das
+  neueste frühere vorhandene.
+- **„NAS-Scan starten“** liest, sobald eine Ordnerstruktur eingelesen ist, nur die Dateien **direkt** in den
+  ausgewählten Ordnern (ein Ordner ohne Haken im Unterordner bleibt also außen vor). Ohne Struktur und ohne Auswahl
+  ändert sich nichts: dann wird wie bisher der ganze Startpfad gescannt. Sind Struktur da und kein Ordner ausgewählt,
+  ist der Scan gesperrt, damit nicht versehentlich alles gelesen wird.
+- **Arbeitsbereich** (Schalter „… auf ausgewählte Ordner beschränken“, standardmäßig an, sobald eine Struktur
+  eingelesen ist): „Offene Dokumente lesen“ (OCR) und „Einstufen“ betreffen nur Dokumente aus ausgewählten Ordnern
+  **und alle E-Mail-Anhänge**. Die Dokumentenübersicht zeigt standardmäßig ebenfalls nur diese (Auswahlfeld
+  „Ordnerauswahl“, umschaltbar auf „alle erfassten Dokumente“). Früher erfasste Dokumente aus nicht ausgewählten
+  Ordnern bleiben unverändert in der Datenbank und werden nicht gelöscht; ein Dokument, das an mehreren Orten liegt,
+  zählt, sobald einer davon ausgewählt ist.
+- Systemordner von NAS und Windows (`@eaDir`, `#recycle`, `$RECYCLE.BIN`, `System Volume Information` u. a.) werden
+  weder gezählt noch gescannt, auch nicht im Scan über den ganzen Startpfad.
+- Technik: Migration `0005_nas_folders.sql` (Tabelle `nas_folders`), Modul `taxdocs/nasfolders.py`,
+  `scanner.iter_files_in`, `ingest.scan_nas(..., folders=…)`, Hintergrundauftrag `jobs.start_folder_read`,
+  `DocumentFilter.in_scope`, Oberfläche `ui/panel_folders.py`. Originale werden nur lesend geöffnet; Tests prüfen, dass
+  sie unverändert bleiben. In der Klassifizierung zählt „unverändert (manuell geprüft)“ jetzt auch bei begrenzten Läufen.
+
 ## 0.3.5 (Dokumentenübersicht: Filter „Quelle“)
 
 - Neuer Filter **Quelle** oben in der Dokumentenübersicht: alle, NAS, E-Mail, nur NAS, nur E-Mail oder in beiden.

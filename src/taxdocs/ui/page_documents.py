@@ -9,7 +9,7 @@ import os
 import pandas as pd
 import streamlit as st
 
-from taxdocs import overrides, settings
+from taxdocs import nasfolders, overrides, settings
 from taxdocs import repository as repo
 from taxdocs.classification.properties import list_properties
 from taxdocs.preview import build_preview
@@ -190,6 +190,11 @@ def render(conn) -> None:  # noqa: ANN001
     d_from = c[1].text_input("Dokumentdatum ab", placeholder="TT.MM.JJJJ")
     d_to = c[2].text_input("Dokumentdatum bis", placeholder="TT.MM.JJJJ")
     only_dup = c[3].checkbox("Nur Duplikate")
+    in_scope = False
+    if nasfolders.scope_root(conn) is not None:
+        in_scope = st.selectbox(
+            "Ordnerauswahl (Datenquellen)", [True, False], key="doc_scope",
+            format_func=lambda v: "nur ausgewählte NAS-Ordner und E-Mail-Anhänge" if v else "alle erfassten Dokumente")
     with st.expander("Weitere Filter: Steuerjahr, Kategorie, Immobilie, Prüfstatus, Zahlungsdatum"):
         c = st.columns(4)
         years = repo.tax_year_options(conn)
@@ -221,7 +226,7 @@ def render(conn) -> None:  # noqa: ANN001
         tax_year=year, category_id=cat, property_id=prop, only_without_year=no_year, only_without_property=no_prop,
         reviewed={"alle": None, "manuell geprüft": True, "noch nicht geprüft": False}[rev_label],
         payment_from=parse_iso_input(p_from), payment_to=parse_iso_input(p_to),
-        search=search, source=source, file_type=ftype, document_kind=kind, only_duplicates=only_dup,
+        in_scope=in_scope, search=search, source=source, file_type=ftype, document_kind=kind, only_duplicates=only_dup,
         status=next((k for k, v in repo.STATUS_LABELS.items() if v == status_label), ""),
         extraction_status=next((k for k, v in repo.EXTRACTION_LABELS.items() if v == ex_label), ""),
         date_from=parse_iso_input(d_from), date_to=parse_iso_input(d_to))

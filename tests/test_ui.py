@@ -291,3 +291,110 @@ def test_dashboard_shows_system_status_and_help_page_renders_guide(app):
     app.sidebar.radio[0].set_value("Anleitung").run()
     _no_exception(app)
     assert any("Muss das Programm" in m.value for m in app.markdown)
+
+
+def _db():
+    from taxdocs import config, db
+
+    return db.open_database(config.db_path())
+
+
+def _folder_editor_key(app):
+    return next(k for k in app.session_state.keys() if k.startswith("nas_folder_editor_"))
+
+
+def test_folder_selection_flow_via_ui(app, tmp_path):
+    from taxdocs import nasfolders
+    from tests.helpers import make_year_tree
+
+    root = tmp_path / "nas"
+    root.mkdir()
+    make_year_tree(root)
+    app.run()
+    app.sidebar.radio[0].set_value("Datenquellen").run()
+    app.text_input(key="nas_path").set_value(str(root)).run()
+    assert any("Ohne eingelesene Ordnerstruktur" in i.value for i in app.info)
+
+    _click(app, "Ordnerstruktur einlesen")
+    assert any("12 Ordner mit 8 Dateien gelesen" in s.value for s in app.success)
+    assert any(b.label == "Ordnerstruktur neu einlesen" for b in app.button)
+    # Struktur da, nichts ausgewählt: Scan gesperrt, Hinweis sichtbar
+    assert next(b for b in app.button if b.label == "NAS-Scan starten").disabled
+    assert any("kein Ordner ausgewählt" in w.value for w in app.warning)
+
+    # Vorschlag: laufendes Jahr (im Test das neueste vorhandene, 2026)
+    assert app.selectbox(key="nas_year").value == 2026
+    next(b for b in app.button if b.label == "Nur dieses Jahr auswählen").click().run()
+    _no_exception(app)
+    conn = _db()
+    assert nasfolders.selected_folders(conn, str(root)) == [
+        "2026", "2026/Rechnungen", "2026/Versand", "2026/Versand/Lieferschein", "Belege 2026"]
+    assert any("5 Ordner" in s.value for s in app.success)
+
+    # Haken in der Tabelle: Ordner „2025“ mit Unterordnern dazunehmen (Zeile 3 in der Baumreihenfolge)
+    key = _folder_editor_key(app)
+    app.session_state[key] = {"edited_rows": {3: {"Auswahl": True}}, "added_rows": [], "deleted_rows": []}
+    app.run()
+    _no_exception(app)
+    assert "2025" in nasfolders.selected_folders(conn, str(root))
+    assert "2025/Rechnungen" in nasfolders.selected_folders(conn, str(root))
+    assert not any(f.startswith("2024") for f in nasfolders.selected_folders(conn, str(root)))
+
+    next(b for b in app.button if b.label == "Alle abwählen").click().run()
+    _no_exception(app)
+    assert nasfolders.selected_folders(conn, str(root)) == []
+    next(b for b in app.button if b.label == "Alle auswählen").click().run()
+    assert len(nasfolders.selected_folders(conn, str(root))) == 12
+    next(b for b in app.button if b.label == "Alle abwählen").click().run()
+
+    app.selectbox(key="nas_year").select(2025).run()
+    next(b for b in app.button if b.label == "Nur dieses Jahr auswählen").click().run()
+    next(b for b in app.button if b.label == "Dieses Jahr dazunehmen").click().run()      # nochmals dasselbe: keine Änderung
+    assert nasfolders.selected_folders(conn, str(root)) == ["2025", "2025/Rechnungen"]
+    app.selectbox(key="nas_year").select(2026).run()
+    next(b for b in app.button if b.label == "Dieses Jahr dazunehmen").click().run()
+    assert len(nasfolders.selected_folders(conn, str(root))) == 7
+
+    # Scan: nur Dateien direkt in den ausgewählten Ordnern
+    _click(app, "NAS-Scan starten")
+    assert any("Fertig: 5 Dateien" in s.value for s in app.success)     # a25, info26, a26, l26, b26
+    names = {r[0] for r in conn.execute("SELECT file_name FROM document_locations")}
+    assert names == {"a25.txt", "info26.txt", "a26.txt", "l26.txt", "b26.txt"}
+
+    # Lesen betrifft nur den Arbeitsbereich; die Dokumentenliste zeigt standardmäßig nur diesen
+    app.sidebar.radio[0].set_value("Dokumente").run()
+    _no_exception(app)
+    assert app.selectbox(key="doc_scope").value is True
+    conn.close()
+
+
+def test_scope_switch_and_other_root_do_not_hide_documents(app, tmp_path):
+    from taxdocs import nasfolders, settings
+
+    root = tmp_path / "nas"
+    root.mkdir()
+    (root / "2026").mkdir()
+    (root / "2026" / "a.txt").write_text("a", encoding="utf-8")
+    (root / "Rest").mkdir()
+    (root / "Rest" / "b.txt").write_text("b", encoding="utf-8")
+    app.run()
+    app.sidebar.radio[0].set_value("Datenquellen").run()
+    app.text_input(key="nas_path").set_value(str(root)).run()
+    _click(app, "NAS-Scan starten")                                   # ohne Struktur: alles
+    assert any("Fertig: 2 Dateien" in s.value for s in app.success)
+    _click(app, "Ordnerstruktur einlesen")
+    next(b for b in app.button if b.label == "Nur dieses Jahr auswählen").click().run()
+    app.sidebar.radio[0].set_value("Dokumente").run()
+    assert app.selectbox(key="doc_scope").value is True
+    conn = _db()
+    assert [d["file_name"] for d in __import__("taxdocs.repository", fromlist=["x"]).list_documents(
+        conn, __import__("taxdocs.repository", fromlist=["x"]).DocumentFilter(in_scope=True))] == ["a.txt"]
+    app.selectbox(key="doc_scope").select(False).run()
+    _no_exception(app)
+    app.sidebar.radio[0].set_value("Datenquellen").run()
+    app.checkbox(key="nas_scope_limit").uncheck().run()
+    assert settings.get_bool(conn, nasfolders.SCOPE_SETTING) is False
+    app.sidebar.radio[0].set_value("Dokumente").run()
+    _no_exception(app)
+    assert not [s for s in app.selectbox if s.key == "doc_scope"]      # ohne Beschränkung kein Filter nötig
+    conn.close()

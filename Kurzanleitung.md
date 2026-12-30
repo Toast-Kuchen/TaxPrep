@@ -17,7 +17,7 @@ verändert deine Originale nie. Alles läuft lokal, ohne KI und ohne Internet (a
 
 | Schritt | Wo | Was du tust | Was passiert |
 |---|---|---|---|
-| 1 | Datenquellen | NAS-Ordner wählen, „NAS-Scan starten“; MBOX wählen, „MBOX einlesen“ | Dateien werden erfasst (Hash, Dubletten). Noch kein Inhalt gelesen. |
+| 1 | Datenquellen | NAS-Ordner wählen, „Ordnerstruktur einlesen“, Ordner auswählen (z. B. „Nur dieses Jahr auswählen“), „NAS-Scan starten“; MBOX wählen, „MBOX einlesen“ | Nur die gewählten Ordner werden erfasst (Hash, Dubletten). Noch kein Inhalt gelesen. |
 | 2 | Datenquellen | „Offene Dokumente lesen“ | Text aus PDF, Word, Excel, Bildern (OCR) wird gelesen; Datum, Betrag, Aussteller, Zeitraum werden erkannt. |
 | 3 | Immobilien | Jede Immobilie mit Kurzname, Anschrift (Straße + Hausnummer) und Merkmalen anlegen | Nur damit kann eine Immobilie sicher zugeordnet werden. |
 | 4 | Datenquellen oder Regeln | „Noch nicht eingestufte Dokumente einstufen“ | **Hier erst** erfolgt die automatische Zuordnung (Kategorie, Immobilie, Steuerjahr) als Vorschlag. |
@@ -26,6 +26,20 @@ verändert deine Originale nie. Alles läuft lokal, ohne KI und ohne Internet (a
 
 Jeder Schritt läuft im Hintergrund mit Fortschrittsanzeige und kann abgebrochen werden; ein neuer Lauf macht dort weiter,
 wo der letzte aufgehört hat.
+
+### Mit dem laufenden Jahr anfangen (Ordnerauswahl)
+
+- Unter „Datenquellen“ den Startpfad des NAS wählen und **„Ordnerstruktur einlesen“**. Das dauert nur kurz, denn es
+  zählt bloß Ordner und Dateien. Danach steht die Ordnerstruktur als Tabelle mit Haken da.
+- **„Nur dieses Jahr auswählen“** wählt alle Ordner mit dem Jahr (voreingestellt: das laufende) im Pfad aus, samt
+  Unterordnern. Mit **„Dieses Jahr dazunehmen“** und einem anderen Jahr im Auswahlfeld kommen später weitere Jahre dazu.
+  Einzelne Ordner lassen sich in der Tabelle an- und abhaken; **„Alle auswählen“** und **„Alle abwählen“** gelten für alle.
+- **„NAS-Scan starten“** liest dann nur die Dateien direkt in den ausgewählten Ordnern. Nach neuen Ordnern auf dem NAS
+  „Ordnerstruktur neu einlesen“; neue Ordner sind nie von selbst ausgewählt.
+- Solange die Auswahl gilt (Schalter darunter), lesen und stufen die Schritte 2 und 4 nur Dokumente aus ausgewählten
+  Ordnern und alle E-Mail-Anhänge ein, und die Dokumentenseite zeigt standardmäßig nur diese. Schon Erfasstes aus
+  anderen Ordnern bleibt gespeichert und wird nicht gelöscht; im Feld „Ordnerauswahl“ der Dokumentenseite siehst du es
+  mit „alle erfassten Dokumente“ trotzdem.
 
 ### Die Seite „Dokumente“
 

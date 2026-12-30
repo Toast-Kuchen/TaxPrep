@@ -19,10 +19,11 @@ Streamlit-UI (src/taxdocs/ui/app.py + page_*.py, nur 127.0.0.1)
         │     ├── flags.py       Prüfhinweise (Kategorie/Immobilie/Jahr unsicher, kein Text, Abgrenzung)
         │     ├── engine.py      reine Entscheidungsfunktion + Lauf (schreibt Zuordnung und Historie)
         │     └── manual.py      manuelle Korrekturen, Übernehmen, Zurücksetzen, Sammelaktionen
+        ├── nasfolders.py  Ordnerstruktur des NAS einlesen, Ordnerauswahl, Jahresvorschlag, Arbeitsbereich
         ├── overrides.py   manuelle Metadaten-Korrekturen (überstehen jedes erneute Lesen)
         ├── preview.py     Vorschau (PDF-Seite/Bild als PNG), rein lesend
         ├── ingest.py      NAS-Scan, MBOX-Import, Deduplizierung
-        │     ├── scanner.py      rekursiver, rein lesender Dateiwalker (Windows-Langpfade)
+        │     ├── scanner.py      rekursiver, rein lesender Dateiwalker (Windows-Langpfade), auch nur für Ordner
         │     ├── mbox_reader.py  Streaming-Parser (mboxrd), öffnet die Datei nur mit "rb"
         │     └── hashing.py      SHA-256 blockweise
         ├── repository.py  Abfragen (Dashboard, Dokumentliste, Fehler, Einstellungen)
@@ -64,6 +65,9 @@ Dokumente fälschlich als „Lesefehler“ markiert werden. Die Prüfung enthäl
 - **classification_rules / classification_history**: konfigurierbare Regeln und nachvollziehbare Historie
   (Regel, Begründung, Konfidenz, Zeitpunkt, auto/manual).
 - **transactions / document_transaction_links**: Vorbereitung für Hibiscus (Phase 5), ohne Funktion.
+- **nas_folders**: Ordnerstruktur je Startpfad (`root`, relativer Pfad mit `/`, Ebene, Dateien direkt im Ordner) und die
+  Auswahl `selected`, welche Ordner der Scan liest. Neu eingelesene Ordner sind nie ausgewählt; ein erneutes Einlesen
+  behält die Auswahl. Nur Ordnernamen und Zahlen, keine Dateiinhalte.
 - **scan_runs / scan_errors**: Läufe und Fehlerprotokoll (nur Fehlertyp und Systemmeldung, keine Inhalte).
 - **document_overrides**: manuelle Metadaten-Werte je Dokument und Feld. `documents` enthält stets den wirksamen Wert;
   die Herkunft je Feld (Dateiname, Label im Text, E-Mail, manuell) steht in `documents.metadata_json`.
@@ -132,3 +136,11 @@ danach als `cancelled` in `scan_runs`; bereits erfasste Daten bleiben bestehen.
   Zwischenbilder liegen kurz in `data/tmp` und werden danach gelöscht.
 - **Metadaten ohne Raten:** Ein Wert wird nur übernommen, wenn eine Bezeichnung oder ein eindeutiges Muster ihn stützt;
   sonst bleibt das Feld leer und das Dokument zur Prüfung sichtbar.
+- **Ordnerauswahl und Arbeitsbereich:** Der Scan eines großen NAS-Archivs beginnt mit einem reinen Verzeichnislisting
+  (`nasfolders.read_structure`, als Hintergrundauftrag). Gescannt werden die Dateien **direkt** in ausgewählten Ordnern
+  (`scanner.iter_files_in`, `ingest.scan_nas(folders=…)`); ein Haken nimmt in der Oberfläche standardmäßig die
+  Unterordner mit. Der Jahresvorschlag nimmt alle Ordner, in deren Pfad die Jahreszahl als eigene Zahl vorkommt. Der
+  „Arbeitsbereich“ (`nasfolders.scope_document_ids`: alle E-Mail-Anhänge plus Dokumente mit einem Fundort in einem
+  ausgewählten Ordner) begrenzt Texterkennung, Einstufung und die Standardansicht der Dokumentenliste
+  (`DocumentFilter.in_scope` über die temporäre Tabelle `scope_documents`). Er ist nur aktiv, wenn für den
+  gespeicherten NAS-Pfad eine Struktur eingelesen ist und der Schalter `nas.scope_limit` an ist; nichts wird gelöscht.

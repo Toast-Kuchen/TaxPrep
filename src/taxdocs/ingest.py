@@ -7,7 +7,7 @@ import mimetypes
 import os
 import re
 import sqlite3
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC
 from email import policy
@@ -18,7 +18,7 @@ from pathlib import Path
 
 from .hashing import sha256_bytes, sha256_file
 from .mbox_reader import iter_mbox
-from .scanner import fs_path, iter_files
+from .scanner import fs_path, iter_files, iter_files_in
 
 Progress = Callable[[str, int], None]
 Cancel = Callable[[], bool]
@@ -88,8 +88,12 @@ def _upsert_document(conn: sqlite3.Connection, sha: str, name: str, size: int) -
 
 
 def scan_nas(conn: sqlite3.Connection, root: str | Path, progress: Progress | None = None,
-             cancel: Cancel | None = None) -> ScanSummary:
-    """Erfasst alle Dateien rekursiv. Originale werden ausschließlich gelesen."""
+             cancel: Cancel | None = None, folders: Sequence[str] | None = None) -> ScanSummary:
+    """Erfasst Dateien aus dem NAS. Originale werden ausschließlich gelesen.
+
+    Ohne ``folders`` rekursiv alles unterhalb von ``root``. Mit ``folders`` (relative Pfade, ``''`` = Startordner)
+    nur die Dateien, die direkt in diesen Ordnern liegen.
+    """
     root = str(root)
     if not os.path.isdir(fs_path(root)):
         raise FileNotFoundError("Der angegebene NAS-Pfad existiert nicht oder ist kein Verzeichnis.")
@@ -100,7 +104,8 @@ def scan_nas(conn: sqlite3.Connection, root: str | Path, progress: Progress | No
         _log_error(conn, s.run_id, location, exc)
 
     try:
-        for path in iter_files(root, walk_error):
+        files = iter_files(root, walk_error) if folders is None else iter_files_in(root, folders, walk_error)
+        for path in files:
             if cancel and cancel():
                 s.status = "cancelled"
                 break

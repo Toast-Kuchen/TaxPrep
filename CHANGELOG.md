@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.7 (Fehlerbehebung: Seite „Dokumente“)
+
+- **Behoben:** Die Seite „Dokumente“ brach mit „AttributeError: 'float' object has no attribute 'split'“ ab, sobald die
+  Liste ein Dokument ohne Fundort enthielt. Ein solches Dokument entsteht, wenn sich der Inhalt einer Datei im NAS
+  ändert und der Ordner erneut gescannt wird: Der Fundort wandert zum neuen Dokument, das alte bleibt ohne Fundort
+  übrig. Die Spalte „Quelle“ (seit 0.3.5) bekam für dieses Dokument einen fehlenden Wert (bei pandas 3 ein `NaN`
+  statt `None`) und konnte ihn nicht verarbeiten. Sie zeigt jetzt **„kein Fundort“**. Es wird nichts gelöscht oder
+  verändert; alle Quellenfilter funktionieren weiter.
+- Tests: Spaltenlogik mit `None`, `NaN` und leerem Text; Seite mit einem Dokument ohne Fundort (alle Quellenfilter,
+  Originale im NAS unverändert). Beide Tests scheitern mit dem alten Code.
+
 ## 0.3.6 (Datenquellen: Ordnerauswahl für den NAS-Scan)
 
 - Anlass: Bei einem NAS-Archiv über viele Jahre ist ein Scan über den ganzen Startordner nicht handhabbar.

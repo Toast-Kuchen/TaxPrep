@@ -163,14 +163,19 @@ def _highlight(view: pd.DataFrame, row: int | None):  # noqa: ANN202
         return view
 
 
-def _source_label(sources: str | None, inline: object) -> str:
-    kinds = set((sources or "").split(","))
+NO_LOCATION_LABEL = "kein Fundort"
+
+
+def _source_label(sources: object, inline: object) -> str:
+    """Text der Spalte „Quelle“. Fehlende Werte kommen aus pandas als ``None`` oder als ``NaN`` (float): Ein Dokument
+    ohne Fundort (z. B. nachdem sich der Inhalt einer Datei im NAS geändert hat) hat keine Quelle."""
+    kinds = set(sources.split(",")) if isinstance(sources, str) else set()
     parts = []
     if "nas" in kinds:
         parts.append("NAS")
     if "email_attachment" in kinds:
         parts.append("E-Mail (eingebettet)" if inline == 1 else "E-Mail")
-    return " + ".join(parts)
+    return " + ".join(parts) if parts else NO_LOCATION_LABEL
 
 
 def render(conn) -> None:  # noqa: ANN001

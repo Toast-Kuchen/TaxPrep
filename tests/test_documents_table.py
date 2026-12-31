@@ -473,3 +473,48 @@ def test_source_filter_on_the_documents_page_and_originals_unchanged(app, tmp_pa
     _no_exception(app)
     assert not app.subheader
     assert {p: _sha(p) for p in before} == before                  # Originale unverändert
+
+
+# ---------------------------------------------------------------- Dokument ohne Fundort
+
+
+def test_source_label_copes_with_missing_values():
+    from taxdocs.ui.page_documents import NO_LOCATION_LABEL, _source_label
+
+    nan = float("nan")                                   # so liefert pandas fehlende Werte (pandas 3)
+    assert _source_label(None, None) == NO_LOCATION_LABEL
+    assert _source_label(nan, nan) == NO_LOCATION_LABEL
+    assert _source_label("", 0) == NO_LOCATION_LABEL
+    assert _source_label("nas", nan) == "NAS"            # kein Mail-Anhang: inline ist NULL
+    assert _source_label("nas,email_attachment", 0) == "NAS + E-Mail"
+    assert _source_label("email_attachment", 1) == "E-Mail (eingebettet)"
+    assert _source_label("email_attachment", nan) == "E-Mail"
+
+
+def test_document_without_location_is_listed_and_the_page_does_not_crash(app, tmp_path):
+    """Ändert sich der Inhalt einer Datei im NAS, hängt der Fundort am neuen Dokument; das alte hat dann keinen
+    Fundort mehr. Die Dokumentenseite darf daran nicht scheitern (Fehler „'float' object has no attribute 'split'“)."""
+    nas = tmp_path / "nas"
+    nas.mkdir()
+    changing = nas / "bescheid.pdf"
+    (nas / "bleibt.pdf").write_bytes(PDF_BYTES + b"bleibt")
+    changing.write_bytes(PDF_BYTES + b"erste Fassung")
+    conn = _db()
+    ingest.scan_nas(conn, nas)
+    changing.write_bytes(PDF_BYTES + b"zweite Fassung mit anderer Groesse")
+    ingest.scan_nas(conn, nas)
+    orphans = [r for r in repo.list_documents(conn) if r["locations"] == 0]
+    assert len(orphans) == 1 and orphans[0]["sources"] is None      # das alte Dokument ist übrig geblieben
+    assert len(repo.list_documents(conn)) == 3
+    conn.close()
+    before = {p: _sha(p) for p in nas.iterdir()}
+
+    _open_documents(app)
+    view = app.dataframe[0].value
+    assert len(view) == 3
+    assert sorted(view["Quelle"]) == ["NAS", "NAS", "kein Fundort"]
+    assert sorted(view["Fundorte"]) == [0, 1, 1]
+    for key in ("nas", "only_nas", "email", "only_email", "both", ""):      # alle Quellenfilter ohne Fehler
+        app.selectbox(key="doc_source").select(key).run()
+        _no_exception(app)
+    assert {p: _sha(p) for p in nas.iterdir()} == before                    # Originale unverändert
